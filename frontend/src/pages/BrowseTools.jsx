@@ -1,22 +1,30 @@
-const tools = [
-  { id: 1, name: "Tractor", description: "Used tractor for farming", price: 1200 },
-  { id: 2, name: "Plough", description: "Heavy-duty plough", price: 800 },
-  { id: 3, name: "Irrigation Pump", description: "Diesel pump", price: 500 },
-];
+import React from "react";
 
-function BrowseTools() {
+function BrowseTools({ tools }) {
   return (
-    <div>
-      <h1>Browse Tools</h1>
-      <ul>
-        {tools.map((tool) => (
-          <li key={tool.id}>
-            <h2>{tool.name}</h2>
-            <p>{tool.description}</p>
-            <strong>₹{tool.price}</strong>
-          </li>
+    <div className="container mt-4">
+      <h2>Browse Tools</h2>
+      <div className="row">
+        {tools.map((tool, index) => (
+          <div className="col-md-4 mb-3" key={index}>
+            <div className="card">
+              {tool.image && (
+                <img src={tool.image} className="card-img-top" alt={tool.name} />
+              )}
+              <div className="card-body">
+                <h5 className="card-title">{tool.name}</h5>
+                <p className="card-text">{tool.description}</p>
+                <p className="card-text">
+                  <strong>Price:</strong> ₹{tool.price}
+                </p>
+                <p className="card-text">
+                  <strong>Location:</strong> {tool.location}
+                </p>
+              </div>
+            </div>
+          </div>
         ))}
-      </ul>
+      </div>
     </div>
   );
 }
