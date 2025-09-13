@@ -1,37 +1,72 @@
-import React from 'react';
-import { Link } from 'react-router-dom';
-import 'bootstrap/dist/css/bootstrap.min.css';
+import React, { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { auth, db } from "../firebase";
+import { signOut, onAuthStateChanged } from "firebase/auth";
+import { doc, getDoc } from "firebase/firestore";
 
 const Navbar = () => {
-    return (
-        <nav className="navbar navbar-expand-lg ">
-            <div className="container-fluid">
-                <Link className="navbar-brand" to="/">FarmTools</Link>
-                <button className="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
-                    <span className="navbar-toggler-icon"></span>
-                </button>
-                <div className="collapse navbar-collapse" id="navbarNav">
-                    <ul className="navbar-nav">
-                        <li className="nav-item">
-                            <Link className="nav-link" to="/">Home</Link>
-                        </li>
-                        <li className="nav-item">
-                            <Link className="nav-link" to="/browse">Browse Tools</Link>
-                        </li>
-                        <li className="nav-item">
-                            <Link className="nav-link" to="/list-tool">List a Tool</Link>
-                        </li>
-                        <li className="nav-item">
-                            <Link className="nav-link" to="/login">Login</Link>
-                        </li>
-                        <li className="nav-item">
-                            <Link className="nav-link" to="/register">Register</Link>
-                        </li>
-                    </ul>
-                </div>
-            </div>
-        </nav>
-    );
+  const [user, setUser] = useState(null);
+  const [username, setUsername] = useState("");
+
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
+      setUser(currentUser);
+
+      if (currentUser) {
+        const userRef = doc(db, "users", currentUser.uid);
+        const userSnap = await getDoc(userRef);
+
+        if (userSnap.exists()) {
+          setUsername(userSnap.data().username);
+        } else {
+          setUsername(currentUser.displayName || "User");
+        }
+      } else {
+        setUsername("");
+      }
+    });
+
+    return () => unsubscribe();
+  }, []);
+
+  const handleLogout = async () => {
+    await signOut(auth);
+  };
+
+  return (
+    <nav className="navbar navbar-expand-lg navbar-dark bg-dark px-3">
+      <Link className="navbar-brand" to="/">FarmTools</Link>
+      <div className="collapse navbar-collapse">
+        <ul className="navbar-nav me-auto">
+          <li className="nav-item">
+            <Link className="nav-link" to="/">Home</Link>
+          </li>
+          <li className="nav-item">
+            <Link className="nav-link" to="/list-tool">List a Tool</Link>
+          </li>
+          <li className="nav-item">
+            <Link className="nav-link" to="/browse">Browse Tools</Link>
+          </li>
+        </ul>
+
+        {user ? (
+          <div className="d-flex align-items-center">
+            <span className="navbar-text text-white me-3">
+              👤 {username}
+            </span>
+            <button onClick={handleLogout} className="btn btn-outline-light btn-sm">
+              Logout
+            </button>
+          </div>
+        ) : (
+          <>
+            <Link to="/login" className="btn btn-outline-light btn-sm me-2">Login</Link>
+            <Link to="/register" className="btn btn-success btn-sm">Register</Link>
+          </>
+        )}
+      </div>
+    </nav>
+  );
 };
 
 export default Navbar;

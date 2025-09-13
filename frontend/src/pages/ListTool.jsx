@@ -1,105 +1,59 @@
 import React, { useState } from "react";
+import { auth, db } from "../firebase";
+import { addDoc, collection } from "firebase/firestore";
+import { useNavigate } from "react-router-dom";
 
 function ListTool({ setTools }) {
-  const [tool, setTool] = useState({
-    name: "",
-    description: "",
-    price: "",
-    location: "",
-    image: ""
-  });
+  const [tool, setTool] = useState({ name: "", description: "", price: "" });
+  const navigate = useNavigate();
 
-  // Handle text input
-  const handleChange = (e) => {
-    const { name, value } = e.target;
-    setTool({ ...tool, [name]: value });
-  };
+  const handleSubmit = async (e) => {
+    e.preventDefault();
 
-  // Handle image upload
-  const handleImageUpload = (e) => {
-    const file = e.target.files[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setTool({ ...tool, image: reader.result }); // Base64 string
-      };
-      reader.readAsDataURL(file);
+    if (!auth.currentUser) {
+      navigate("/login");
+      return;
     }
+
+    const docRef = await addDoc(collection(db, "tools"), {
+      ...tool,
+      ownerId: auth.currentUser.uid,
+      createdAt: new Date()
+    });
+
+    setTools((prev) => [...prev, { id: docRef.id, ...tool }]);
+    setTool({ name: "", description: "", price: "" });
+    navigate("/my-tools");
   };
-
-  const handleSubmit = (e) => {
-  e.preventDefault();
-  setTools((prev) => {
-    const updated = [...prev, tool];
-    localStorage.setItem("tools", JSON.stringify(updated)); // ✅ save immediately
-    return updated;
-  });
-  setTool({ name: "", description: "", price: "", location: "", image: "" });
-};
-
 
   return (
     <div className="container mt-4">
-      <h2>List a Tool</h2>
+      <h3>List a Tool</h3>
       <form onSubmit={handleSubmit}>
         <input
           type="text"
-          name="name"
           placeholder="Tool Name"
-          value={tool.name}
-          onChange={handleChange}
           className="form-control mb-2"
+          value={tool.name}
+          onChange={(e) => setTool({ ...tool, name: e.target.value })}
           required
         />
         <textarea
-          name="description"
           placeholder="Description"
+          className="form-control mb-2"
           value={tool.description}
-          onChange={handleChange}
-          className="form-control mb-2"
-          required
-        />
-        <input
-          type="number"
-          name="price"
-          placeholder="Price"
-          value={tool.price}
-          onChange={handleChange}
-          className="form-control mb-2"
+          onChange={(e) => setTool({ ...tool, description: e.target.value })}
           required
         />
         <input
           type="text"
-          name="location"
-          placeholder="Location"
-          value={tool.location}
-          onChange={handleChange}
+          placeholder="Price"
           className="form-control mb-2"
+          value={tool.price}
+          onChange={(e) => setTool({ ...tool, price: e.target.value })}
           required
         />
-
-        {/* Image upload */}
-        <input
-          type="file"
-          accept="image/*"
-          onChange={handleImageUpload}
-          className="form-control mb-2"
-          required
-        />
-
-        {/* ✅ Image Preview */}
-        {tool.image && (
-          <div className="mb-3 text-center">
-            <img
-              src={tool.image}
-              alt="Preview"
-              className="img-fluid rounded shadow"
-              style={{ maxHeight: "200px", objectFit: "cover" }}
-            />
-          </div>
-        )}
-
-        <button type="submit" className="btn btn-success">Add Tool</button>
+        <button type="submit" className="btn btn-success">List Tool</button>
       </form>
     </div>
   );
