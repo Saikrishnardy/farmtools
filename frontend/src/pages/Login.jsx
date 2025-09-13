@@ -6,24 +6,24 @@ import {
   signInWithPopup
 } from "firebase/auth";
 import { doc, getDoc, setDoc } from "firebase/firestore";
+import { useNavigate } from "react-router-dom";
 
 function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const navigate = useNavigate();
 
-  // Email/Password Login
   const handleLogin = async (e) => {
     e.preventDefault();
     try {
       await signInWithEmailAndPassword(auth, email, password);
-      alert("Login Successful 🎉");
+      navigate("/"); // redirect to home
     } catch (err) {
       setError(err.message);
     }
   };
 
-  // Google Login
   const handleGoogleLogin = async () => {
     try {
       const provider = new GoogleAuthProvider();
@@ -37,12 +37,11 @@ function Login() {
           await setDoc(userRef, {
             username: result.user.displayName,
             email: result.user.email,
-            createdAt: new Date()
+            createdAt: new Date(),
           });
         }
       }
-
-      alert("Google Login Successful 🎉");
+      navigate("/");
     } catch (err) {
       setError(err.message);
     }
@@ -52,7 +51,6 @@ function Login() {
     <div className="container mt-5 d-flex justify-content-center">
       <div className="card shadow p-4" style={{ maxWidth: "400px", width: "100%" }}>
         <h3 className="text-center mb-3">Login</h3>
-
         <form onSubmit={handleLogin}>
           <input
             type="email"
@@ -70,20 +68,11 @@ function Login() {
             onChange={(e) => setPassword(e.target.value)}
             required
           />
-          <button type="submit" className="btn btn-primary w-100">
-            Login
-          </button>
+          <button type="submit" className="btn btn-primary w-100">Login</button>
         </form>
-
-        {/* Google Login Button */}
-        <button
-          type="button"
-          className="btn btn-danger w-100 mt-2"
-          onClick={handleGoogleLogin}
-        >
+        <button type="button" className="btn btn-danger w-100 mt-2" onClick={handleGoogleLogin}>
           Login with Google
         </button>
-
         {error && <p className="text-danger mt-2">{error}</p>}
       </div>
     </div>

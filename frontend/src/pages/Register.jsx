@@ -1,34 +1,29 @@
-// src/pages/Register.js
 import React, { useState } from "react";
 import { auth, db } from "../firebase";
 import { createUserWithEmailAndPassword } from "firebase/auth";
 import { doc, setDoc } from "firebase/firestore";
+import { useNavigate } from "react-router-dom";
 
 function Register() {
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const navigate = useNavigate();
 
   const handleRegister = async (e) => {
     e.preventDefault();
     try {
-      // ✅ Create account
-      const userCredential = await createUserWithEmailAndPassword(
-        auth,
-        email,
-        password
-      );
+      const userCredential = await createUserWithEmailAndPassword(auth, email, password);
       const user = userCredential.user;
 
-      // ✅ Save user details in Firestore
       await setDoc(doc(db, "users", user.uid), {
-        username: username,
+        username,
         email: user.email,
         createdAt: new Date(),
       });
 
-      alert("User Registered Successfully 🎉");
+      navigate("/");
     } catch (err) {
       setError(err.message);
     }

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { auth, db } from "../firebase";
 import { signOut, onAuthStateChanged } from "firebase/auth";
 import { doc, getDoc } from "firebase/firestore";
@@ -7,6 +7,7 @@ import { doc, getDoc } from "firebase/firestore";
 const Navbar = () => {
   const [user, setUser] = useState(null);
   const [username, setUsername] = useState("");
+  const navigate = useNavigate();
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
@@ -31,6 +32,7 @@ const Navbar = () => {
 
   const handleLogout = async () => {
     await signOut(auth);
+    navigate("/login");
   };
 
   return (
@@ -42,6 +44,7 @@ const Navbar = () => {
             <Link className="nav-link" to="/">Home</Link>
           </li>
           <li className="nav-item">
+            {/* Always visible */}
             <Link className="nav-link" to="/list-tool">List a Tool</Link>
           </li>
           <li className="nav-item">
