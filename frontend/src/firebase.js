@@ -8,7 +8,7 @@ const firebaseConfig = {
   apiKey: "AIzaSyA2cGaC6tRy0x5iKLMQg38hbY768zRUY5Q",
   authDomain: "farmtools1810.firebaseapp.com",
   projectId: "farmtools1810",
-  storageBucket: "farmtools1810.appspot.com",  // ✅ FIXED
+  storageBucket: "farmtools1810.appspot.com", // ✅ FIXED HERE
   messagingSenderId: "894743249153",
   appId: "1:894743249153:web:0ba0dc24d8ffe43eb29b00"
 };
