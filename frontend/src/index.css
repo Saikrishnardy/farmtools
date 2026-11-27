@@ -1,1 +1,28 @@
-/* This file contains base styling for the application. */
+@layer theme, base, bootstrap, components, utilities;
+@import "tailwindcss";
+@import "bootstrap/dist/css/bootstrap.min.css" layer(bootstrap);
+
+:root {
+  font-family: "DM Sans", "Segoe UI", sans-serif;
+  color: #17251d;
+  background: #fff;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 320px; }
+button, a { -webkit-tap-highlight-color: transparent; }
+button:focus-visible, a:focus-visible { outline: 3px solid #93c5a3; outline-offset: 3px; }
+
+.font-display { font-family: Georgia, "Times New Roman", serif; }
+.nav-link { color: #43534a; transition: color 160ms ease; }
+.nav-link:hover { color: #1d6a3d; }
+.category-card img { transition: transform 350ms ease; }
+.category-card:hover img { transform: scale(1.06); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0.01ms !important; }
+}
