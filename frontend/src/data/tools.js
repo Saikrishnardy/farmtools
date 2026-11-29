@@ -1,162 +1,231 @@
+export const EQUIPMENT_CATEGORIES = [
+  "Tractors",
+  "Harvesters",
+  "Cultivators",
+  "Ploughs",
+  "Seeders",
+  "Sprayers",
+];
+
+const unsplashPhoto = (photoId) =>
+  `https://images.unsplash.com/${photoId}?auto=format&fit=crop&w=1200&q=85`;
+
 export const tools = [
   {
     id: 1,
     name: "Mahindra Tractor 575 DI",
-    description: "45 HP tractor, fuel efficient, suitable for ploughing and transport.",
+    description:
+      "45 HP tractor, fuel efficient, suitable for ploughing and transport.",
     price: 2500,
+    pricingUnit: "day",
+    category: "Tractors",
     location: "Hyderabad",
-    image: "https://upload.wikimedia.org/wikipedia/commons/5/5c/Mahindra_tractor.jpg"
+    image: unsplashPhoto("photo-1530267981375-f0de937f5f13"),
   },
   {
     id: 2,
     name: "John Deere Tractor 5050D",
     description: "50 HP, powerful engine, ideal for medium to large farms.",
     price: 3200,
+    pricingUnit: "day",
+    category: "Tractors",
     location: "Vijayawada",
-    image: "https://upload.wikimedia.org/wikipedia/commons/2/2e/John_Deere_tractor.jpg"
+    image:
+      "https://upload.wikimedia.org/wikipedia/commons/7/79/John_Deere_6620.jpg",
   },
   {
     id: 3,
     name: "Disc Plough",
-    description: "Heavy-duty disc plough for tillage, compatible with tractors.",
+    description:
+      "Heavy-duty disc plough for tillage, compatible with tractors.",
     price: 800,
+    pricingUnit: "day",
+    category: "Ploughs",
     location: "Warangal",
-    image: "https://upload.wikimedia.org/wikipedia/commons/1/1b/Disc_plough.jpg"
+    image: unsplashPhoto("photo-1682805104677-e483d4b7f425"),
   },
   {
     id: 4,
     name: "Rotavator",
     description: "Used for soil preparation, saves time and fuel.",
     price: 1000,
+    pricingUnit: "day",
+    category: "Cultivators",
     location: "Nizamabad",
-    image: "https://upload.wikimedia.org/wikipedia/commons/7/7f/Rotavator.jpg"
+    image: unsplashPhoto("photo-1714261901721-efd7d70af686"),
   },
   {
     id: 5,
     name: "Irrigation Pump",
-    description: "Diesel-powered irrigation pump, 5 HP, efficient water lifting.",
+    description:
+      "Diesel-powered irrigation pump, 5 HP, efficient water lifting.",
     price: 1200,
+    pricingUnit: "day",
+    category: "Other Equipment",
     location: "Nellore",
-    image: "https://upload.wikimedia.org/wikipedia/commons/4/42/Irrigation_pump.jpg"
+    image:
+      "https://upload.wikimedia.org/wikipedia/commons/6/61/Irrigation_pump.jpg",
   },
   {
     id: 6,
     name: "Electric Water Pump",
     description: "3 HP electric water pump, suitable for borewell irrigation.",
     price: 900,
+    pricingUnit: "day",
+    category: "Other Equipment",
     location: "Khammam",
-    image: "https://upload.wikimedia.org/wikipedia/commons/f/f7/Electric_water_pump.jpg"
+    image:
+      "https://commons.wikimedia.org/wiki/Special:FilePath/Electric_Motor_Pumpset.jpg?width=1200",
   },
   {
     id: 7,
     name: "Sprayer - Handheld",
     description: "20-liter manual pesticide sprayer, lightweight and durable.",
     price: 400,
+    pricingUnit: "day",
+    category: "Sprayers",
     location: "Guntur",
-    image: "https://upload.wikimedia.org/wikipedia/commons/6/68/Manual_sprayer.jpg"
+    image:
+      "https://upload.wikimedia.org/wikipedia/commons/d/d4/Manual_sprayer.jpg",
   },
   {
     id: 8,
     name: "Power Sprayer",
     description: "Petrol-powered sprayer, suitable for large fields.",
     price: 1200,
+    pricingUnit: "day",
+    category: "Sprayers",
     location: "Ongole",
-    image: "https://upload.wikimedia.org/wikipedia/commons/2/20/Power_sprayer.jpg"
+    image:
+      "https://www.madaraagro.com/uploads/media/022023/img1675684725_large.jpeg",
   },
   {
     id: 9,
     name: "Combine Harvester",
     description: "Used for harvesting paddy and wheat crops efficiently.",
     price: 4500,
+    pricingUnit: "day",
+    category: "Harvesters",
     location: "Nellore",
-    image: "https://upload.wikimedia.org/wikipedia/commons/b/b1/Combine_harvester.jpg"
+    image:
+      "https://upload.wikimedia.org/wikipedia/commons/b/b7/Combine_harvester.jpg",
   },
   {
     id: 10,
     name: "Mini Harvester",
     description: "Compact harvester, suitable for small farms.",
     price: 2800,
+    pricingUnit: "day",
+    category: "Harvesters",
     location: "Rajahmundry",
-    image: "https://upload.wikimedia.org/wikipedia/commons/6/6c/Mini_harvester.jpg"
+    image:
+      "https://bsg-i.nbxc.com/product/af/4b/42/cb7f8a9b2df240d09c4c99d9be.jpg%404e_500w_500h.src%7C95Q.webp",
   },
   {
     id: 11,
     name: "Seeder Machine",
     description: "Automatic seed drill machine, improves efficiency.",
     price: 1500,
+    pricingUnit: "day",
+    category: "Seeders",
     location: "Karimnagar",
-    image: "https://upload.wikimedia.org/wikipedia/commons/9/9b/Seeder_machine.jpg"
+    image:
+      "https://cdn.pixabay.com/photo/2016/10/11/05/48/farm-equipment-1730629_1280.jpg",
   },
   {
     id: 12,
     name: "Fertilizer Spreader",
     description: "Manual fertilizer spreader for uniform distribution.",
     price: 600,
+    pricingUnit: "day",
+    category: "Other Equipment",
     location: "Adilabad",
-    image: "https://upload.wikimedia.org/wikipedia/commons/4/4f/Fertilizer_spreader.jpg"
+    image:
+      "https://agromaster.com/public/images/1713190997-menu-image.jpg",
   },
   {
     id: 13,
     name: "Chaff Cutter",
     description: "Machine for cutting fodder for cattle feeding.",
     price: 700,
+    pricingUnit: "day",
+    category: "Other Equipment",
     location: "Kurnool",
-    image: "https://upload.wikimedia.org/wikipedia/commons/3/30/Chaff_cutter.jpg"
+    image:
+      "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/83/Chaff_cutter_machine_at_work.jpg/1280px-Chaff_cutter_machine_at_work.jpg",
   },
   {
     id: 14,
     name: "Threshing Machine",
     description: "Used for separating grains from stalks.",
     price: 2200,
+    pricingUnit: "day",
+    category: "Other Equipment",
     location: "Mahbubnagar",
-    image: "https://upload.wikimedia.org/wikipedia/commons/d/dd/Threshing_machine.jpg"
+    image:
+      "https://upload.wikimedia.org/wikipedia/commons/3/33/Threshing_machine.jpg",
   },
   {
     id: 15,
     name: "Power Tiller",
     description: "Mini tractor for tillage, weeding, and pumping water.",
     price: 2000,
+    pricingUnit: "day",
+    category: "Other Equipment",
     location: "Vizag",
-    image: "https://upload.wikimedia.org/wikipedia/commons/f/f8/Power_tiller.jpg"
+    image: unsplashPhoto("photo-1768664355346-8c925e4c4e61"),
   },
   {
     id: 16,
     name: "Baler Machine",
     description: "Used for compressing harvested crops into bales.",
     price: 3500,
+    pricingUnit: "day",
+    category: "Other Equipment",
     location: "Kakinada",
-    image: "https://upload.wikimedia.org/wikipedia/commons/e/e4/Baler_machine.jpg"
+    image:
+      "https://upload.wikimedia.org/wikipedia/commons/4/41/Jones_Baling_Machine_-_geograph.org.uk_-_1406072.jpg",
   },
   {
     id: 17,
     name: "Weeder Machine",
     description: "Lightweight power weeder for removing weeds.",
     price: 1100,
+    pricingUnit: "day",
+    category: "Other Equipment",
     location: "Medak",
-    image: "https://upload.wikimedia.org/wikipedia/commons/2/25/Weeder_machine.jpg"
+    image: "https://kj2bcdn.b-cdn.net/media/73534/maxresdefault.jpg",
   },
   {
     id: 18,
     name: "Sugarcane Crusher",
     description: "Traditional crusher for extracting juice from sugarcane.",
-    price: 1800,
+    price: 600,
+    pricingUnit: "day",
+    category: "Other Equipment",
     location: "Nizamabad",
-    image: "https://upload.wikimedia.org/wikipedia/commons/8/82/Sugarcane_crusher.jpg"
+    image:
+      "https://upload.wikimedia.org/wikipedia/commons/8/82/Sugarcane_crusher.jpg",
   },
   {
     id: 19,
     name: "Drone Sprayer",
     description: "Advanced drone for spraying fertilizers and pesticides.",
     price: 6000,
+    pricingUnit: "day",
+    category: "Sprayers",
     location: "Hyderabad",
-    image: "https://upload.wikimedia.org/wikipedia/commons/d/d1/Drone_sprayer.jpg"
+    image: unsplashPhoto("photo-1713952160156-bb59cac789a9"),
   },
   {
     id: 20,
     name: "Soil Testing Kit",
     description: "Portable kit to test soil fertility and pH levels.",
     price: 500,
+    pricingUnit: "day",
+    category: "Other Equipment",
     location: "Tirupati",
-    image: "https://upload.wikimedia.org/wikipedia/commons/b/b7/Soil_testing_kit.jpg"
-  }
+    image:
+      "https://martinlishman.com/wp-content/uploads/Soil-Test-Kit-Outside.jpg",
+  },
 ];
