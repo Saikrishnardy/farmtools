@@ -10,6 +10,7 @@ import Login from "./pages/Login";
 import Register from "./pages/Register";
 import ListTool from "./pages/ListTool";
 import BrowseTools from "./pages/BrowseTools";
+import EquipmentDetails from "./pages/EquipmentDetails";
 
 function App() {
   const [user, setUser] = useState(null);
@@ -27,6 +28,7 @@ function App() {
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/browse" element={<BrowseTools />} />
+        <Route path="/equipment/:id" element={<EquipmentDetails />} />
         <Route path="/list-tool" element={<ListTool />} />
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />

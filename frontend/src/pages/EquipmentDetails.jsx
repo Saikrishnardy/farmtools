@@ -1,0 +1,122 @@
+import { useState } from "react";
+import { ArrowLeft, ImageOff, MapPin } from "lucide-react";
+import { Link, useParams } from "react-router-dom";
+import { tools } from "../data/tools";
+
+const priceFormatter = new Intl.NumberFormat("en-IN", {
+  style: "currency",
+  currency: "INR",
+  maximumFractionDigits: 0,
+});
+
+export default function EquipmentDetails() {
+  const { id } = useParams();
+  const tool = tools.find((item) => item.id === Number(id));
+  const [imageFailed, setImageFailed] = useState(false);
+
+  if (!tool) {
+    return (
+      <main className="flex min-h-[65vh] items-center bg-[#f7f9f6] px-5 py-16">
+        <section className="mx-auto w-full max-w-xl rounded-2xl border border-[#e4ebe4] bg-white px-6 py-12 text-center shadow-[0_4px_16px_rgba(26,54,35,0.045)] sm:px-10">
+          <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#53815b]">
+            FarmTools equipment
+          </p>
+          <h1 className="font-display mt-3 text-3xl tracking-[-0.035em] text-[#1c3325] sm:text-4xl">
+            Equipment not found
+          </h1>
+          <p className="mt-3 text-sm leading-6 text-[#6a786e] sm:text-base">
+            This equipment listing may no longer be available.
+          </p>
+          <Link
+            to="/browse"
+            className="mt-7 inline-flex items-center gap-2 rounded-lg bg-[#1d6a3d] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#165832]"
+          >
+            <ArrowLeft aria-hidden="true" size={16} />
+            Back to Browse Equipment
+          </Link>
+        </section>
+      </main>
+    );
+  }
+
+  return (
+    <main className="min-h-[70vh] bg-[#f7f9f6]">
+      <div className="mx-auto max-w-7xl px-5 py-8 sm:px-8 sm:py-12 lg:px-10">
+        <Link
+          to="/browse"
+          className="inline-flex items-center gap-2 rounded-lg text-sm font-semibold text-[#46614d] transition hover:text-[#1d6a3d]"
+        >
+          <ArrowLeft aria-hidden="true" size={17} />
+          Back to equipment
+        </Link>
+
+        <section className="mt-6 overflow-hidden rounded-2xl border border-[#e4ebe4] bg-white shadow-[0_4px_16px_rgba(26,54,35,0.045)]">
+          <div className="grid lg:grid-cols-[1.1fr_0.9fr]">
+            <div className="relative min-h-64 bg-[#eef2ed] sm:min-h-96 lg:min-h-[520px]">
+              {imageFailed || !tool.image ? (
+                <div className="flex h-full min-h-64 items-center justify-center bg-[#eaf0e8] text-[#789078] sm:min-h-96 lg:min-h-[520px]">
+                  <div className="flex flex-col items-center gap-3">
+                    <ImageOff aria-hidden="true" size={34} strokeWidth={1.5} />
+                    <span className="text-sm font-medium">Image unavailable</span>
+                  </div>
+                </div>
+              ) : (
+                <img
+                  src={tool.image}
+                  alt={tool.name}
+                  onError={() => setImageFailed(true)}
+                  className="absolute inset-0 h-full w-full object-cover"
+                />
+              )}
+              <span className="absolute left-4 top-4 rounded-full border border-white/70 bg-white/95 px-3.5 py-1.5 text-xs font-semibold text-[#34533c] shadow-sm sm:left-6 sm:top-6">
+                {tool.category}
+              </span>
+            </div>
+
+            <div className="flex flex-col p-6 sm:p-8 lg:p-10">
+              <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#53815b]">
+                Equipment details
+              </p>
+              <h1 className="font-display mt-3 text-3xl leading-tight tracking-[-0.035em] text-[#1c3325] sm:text-4xl">
+                {tool.name}
+              </h1>
+
+              <div className="mt-5 flex items-center gap-2 text-sm text-[#68776d]">
+                <MapPin aria-hidden="true" size={17} className="shrink-0 text-[#63806a]" />
+                <span>{tool.location || "Location not specified"}</span>
+              </div>
+
+              <div className="mt-7 rounded-xl border border-[#e5ece4] bg-[#f8faf7] p-4 sm:p-5">
+                <p className="text-xs font-semibold uppercase tracking-wide text-[#718076]">
+                  Rental price
+                </p>
+                <p className="mt-1 flex flex-wrap items-baseline gap-1.5">
+                  <strong className="text-3xl font-bold tracking-tight text-[#1d6a3d]">
+                    {priceFormatter.format(tool.price)}
+                  </strong>
+                  <span className="text-sm text-[#68776d]">/ {tool.pricingUnit}</span>
+                </p>
+              </div>
+
+              <div className="mt-7">
+                <h2 className="text-base font-semibold text-[#294331]">About this equipment</h2>
+                <p className="mt-2 text-sm leading-6 text-[#6d7b71] sm:text-base sm:leading-7">
+                  {tool.description}
+                </p>
+              </div>
+
+              <div className="mt-8 border-t border-[#edf1ed] pt-6 lg:mt-auto lg:pt-8">
+                <button
+                  type="button"
+                  className="inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-[#1d6a3d] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#165832] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d6a3d]"
+                >
+                  Rent Equipment / Contact Owner
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  );
+}

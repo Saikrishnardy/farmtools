@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { MapPin } from "lucide-react";
+import { Link } from "react-router-dom";
 
 const priceFormatter = new Intl.NumberFormat("en-IN", {
   style: "currency",
@@ -89,9 +90,9 @@ export default function ToolCard({ tool }) {
               <span>/{tool.pricingUnit}</span>
             </span>
           </p>
-          <button type="button" disabled className="rounded-lg border border-[#dce6dc] px-3.5 py-2 text-sm font-semibold text-[#53705a] opacity-75" aria-label={`View details for ${tool.name}`}>
+          <Link to={`/equipment/${tool.id}`} className="rounded-lg border border-[#dce6dc] px-3.5 py-2 text-sm font-semibold text-[#53705a] opacity-75" aria-label={`View details for ${tool.name}`}>
             View details
-          </button>
+          </Link>
         </div>
       </div>
     </article>
