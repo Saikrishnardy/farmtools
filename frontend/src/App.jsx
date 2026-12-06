@@ -11,6 +11,8 @@ import Register from "./pages/Register";
 import ListTool from "./pages/ListTool";
 import BrowseTools from "./pages/BrowseTools";
 import EquipmentDetails from "./pages/EquipmentDetails";
+import Wishlist from "./pages/Wishlist";
+import { WishlistProvider } from "./context/WishlistContext";
 
 function App() {
   const [user, setUser] = useState(null);
@@ -24,16 +26,19 @@ function App() {
 
   return (
     <Router>
-      <Navbar user={user} />
-      <Routes>
-        <Route path="/" element={<Home />} />
-        <Route path="/browse" element={<BrowseTools />} />
-        <Route path="/equipment/:id" element={<EquipmentDetails />} />
-        <Route path="/list-tool" element={<ListTool />} />
-        <Route path="/login" element={<Login />} />
-        <Route path="/register" element={<Register />} />
-      </Routes>
-      <Footer />
+      <WishlistProvider>
+        <Navbar user={user} />
+        <Routes>
+          <Route path="/" element={<Home />} />
+          <Route path="/browse" element={<BrowseTools />} />
+          <Route path="/equipment/:id" element={<EquipmentDetails />} />
+          <Route path="/wishlist" element={<Wishlist />} />
+          <Route path="/list-tool" element={<ListTool />} />
+          <Route path="/login" element={<Login />} />
+          <Route path="/register" element={<Register />} />
+        </Routes>
+        <Footer />
+      </WishlistProvider>
     </Router>
   );
 }

@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { MapPin } from "lucide-react";
+import { Heart, MapPin } from "lucide-react";
 import { Link } from "react-router-dom";
+import { useWishlist } from "../context/WishlistContext";
 
 const priceFormatter = new Intl.NumberFormat("en-IN", {
   style: "currency",
@@ -10,6 +11,8 @@ const priceFormatter = new Intl.NumberFormat("en-IN", {
 
 export default function ToolCard({ tool }) {
   const [imageFailed, setImageFailed] = useState(false);
+  const { isSaved, toggleWishlist } = useWishlist();
+  const saved = isSaved(tool.id);
   const isSoilKit = tool.name.toLowerCase().includes("soil");
   const isDrone = tool.name.toLowerCase().includes("drone");
 
@@ -71,6 +74,16 @@ export default function ToolCard({ tool }) {
         <span className="absolute left-3 top-3 rounded-full border border-white/70 bg-white/95 px-3 py-1 text-xs font-semibold text-[#34533c] shadow-sm">
           {tool.category}
         </span>
+        <button
+          type="button"
+          onClick={() => toggleWishlist(tool.id)}
+          aria-label={saved ? `Remove ${tool.name} from wishlist` : `Save ${tool.name} to wishlist`}
+          aria-pressed={saved}
+          title={saved ? "Remove from wishlist" : "Save to wishlist"}
+          className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full border border-white/70 bg-white/95 text-[#1d6a3d] shadow-sm transition hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d6a3d]"
+        >
+          <Heart aria-hidden="true" size={18} className={saved ? "fill-current" : ""} />
+        </button>
       </div>
 
       <div className="p-5">

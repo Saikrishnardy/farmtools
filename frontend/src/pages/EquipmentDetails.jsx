@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { ArrowLeft, ImageOff, MapPin } from "lucide-react";
+import { ArrowLeft, Heart, ImageOff, MapPin } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import { tools } from "../data/tools";
+import { useWishlist } from "../context/WishlistContext";
 
 const priceFormatter = new Intl.NumberFormat("en-IN", {
   style: "currency",
@@ -13,6 +14,8 @@ export default function EquipmentDetails() {
   const { id } = useParams();
   const tool = tools.find((item) => item.id === Number(id));
   const [imageFailed, setImageFailed] = useState(false);
+  const { isSaved, toggleWishlist } = useWishlist();
+  const saved = tool ? isSaved(tool.id) : false;
 
   if (!tool) {
     return (
@@ -85,6 +88,18 @@ export default function EquipmentDetails() {
                 <MapPin aria-hidden="true" size={17} className="shrink-0 text-[#63806a]" />
                 <span>{tool.location || "Location not specified"}</span>
               </div>
+
+              <button
+                type="button"
+                onClick={() => toggleWishlist(tool.id)}
+                aria-label={saved ? `Remove ${tool.name} from wishlist` : `Save ${tool.name} to wishlist`}
+                aria-pressed={saved}
+                title={saved ? "Remove from wishlist" : "Save to wishlist"}
+                className="mt-5 inline-flex min-h-10 self-start items-center gap-2 rounded-lg border border-[#dce6dc] px-3.5 py-2 text-sm font-semibold text-[#397449] transition hover:bg-[#f5f8f5] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d6a3d]"
+              >
+                <Heart aria-hidden="true" size={17} className={saved ? "fill-current" : ""} />
+                {saved ? "Saved to wishlist" : "Save to wishlist"}
+              </button>
 
               <div className="mt-7 rounded-xl border border-[#e5ece4] bg-[#f8faf7] p-4 sm:p-5">
                 <p className="text-xs font-semibold uppercase tracking-wide text-[#718076]">

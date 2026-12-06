@@ -7,6 +7,7 @@ import { doc, getDoc } from "firebase/firestore";
 const navItems = [
   { label: "Home", to: "/" },
   { label: "Browse Equipment", to: "/browse" },
+  { label: "Wishlist", to: "/wishlist" },
   { label: "List Your Equipment", to: "/list-tool" },
 ];
 
