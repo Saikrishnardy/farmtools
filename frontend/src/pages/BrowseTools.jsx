@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
-import { ArrowDownUp, Search, SlidersHorizontal, X } from "lucide-react";
+import { AlertCircle, ArrowDownUp, LoaderCircle, Search, SlidersHorizontal, X } from "lucide-react";
 import ToolCard from "../components/ToolCard";
 import { EQUIPMENT_CATEGORIES, tools } from "../data/tools";
+import { useFirestoreTools } from "../hooks/useFirestoreTools";
 import { filterTools } from "../utils/filterTools";
 
 const initialFilters = {
@@ -13,11 +14,26 @@ const initialFilters = {
 };
 
 const categoryOptions = ["All Equipment", ...EQUIPMENT_CATEGORIES];
-const locations = [...new Set(tools.map((tool) => tool.location).filter(Boolean))].sort((a, b) => a.localeCompare(b));
 
 export default function BrowseTools() {
   const [filters, setFilters] = useState(initialFilters);
-  const filteredTools = useMemo(() => filterTools(tools, filters), [filters]);
+  const { firestoreTools, loading: firestoreLoading, error: firestoreError } = useFirestoreTools();
+  const allTools = useMemo(() => [...tools, ...firestoreTools], [firestoreTools]);
+  const filteredTools = useMemo(() => filterTools(allTools, filters), [allTools, filters]);
+  const locations = useMemo(
+    () => [...new Set(allTools.map((tool) => tool.location).filter(Boolean))].sort((a, b) => a.localeCompare(b)),
+    [allTools],
+  );
+  const availableCategories = useMemo(() => {
+    const categories = new Map(EQUIPMENT_CATEGORIES.map((category) => [category.toLocaleLowerCase(), category]));
+    firestoreTools.forEach((tool) => {
+      const category = tool.category?.trim();
+      if (category && !categories.has(category.toLocaleLowerCase())) {
+        categories.set(category.toLocaleLowerCase(), category);
+      }
+    });
+    return [...categoryOptions, ...[...categories.values()].filter((category) => !EQUIPMENT_CATEGORIES.includes(category))];
+  }, [firestoreTools]);
   const hasActiveFilters = Object.entries(filters).some(([key, value]) => value !== initialFilters[key]);
 
   const updateFilter = (key, value) => {
@@ -61,7 +77,7 @@ export default function BrowseTools() {
           </div>
 
           <div className="mt-4 flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Filter by category">
-            {categoryOptions.map((category) => {
+            {availableCategories.map((category) => {
               const selected = filters.category === category;
               return (
                 <button
@@ -111,11 +127,32 @@ export default function BrowseTools() {
         </section>
 
         <section aria-labelledby="equipment-results-heading" className="mt-8">
+          {firestoreLoading && (
+            <div role="status" aria-live="polite" className="mb-4 flex items-center gap-2 rounded-xl border border-[#dce8dc] bg-white px-4 py-3 text-sm text-[#46614d]">
+              <LoaderCircle aria-hidden="true" size={17} className="animate-spin" />
+              Loading community equipment listings. Sample listings remain available below.
+            </div>
+          )}
+          {firestoreError && (
+            <div role="status" className="mb-4 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+              <AlertCircle aria-hidden="true" size={17} className="mt-0.5 shrink-0" />
+              <span>
+                {firestoreError.code === "permission-denied"
+                  ? "Firestore denied access to community listings. Showing the local sample listings."
+                  : "Community listings could not be loaded. Showing the local sample listings."}
+              </span>
+            </div>
+          )}
+          {!firestoreLoading && !firestoreError && firestoreTools.length === 0 && (
+            <div className="mb-4 rounded-xl border border-[#e4ebe4] bg-white px-4 py-3 text-sm text-[#65746a]">
+              No community listings yet. Local sample equipment is shown below.
+            </div>
+          )}
           <div className="mb-4 flex items-center justify-between gap-3">
             <p id="equipment-results-heading" aria-live="polite" className="text-sm text-[#65746a]">
               <strong className="font-semibold text-[#2e4635]">{filteredTools.length}</strong> {filteredTools.length === 1 ? "equipment listing" : "equipment listings"}
             </p>
-            <span className="inline-flex items-center gap-1.5 text-xs text-[#7a887e]"><ArrowDownUp aria-hidden="true" size={14} /> Sample listings</span>
+            <span className="inline-flex items-center gap-1.5 text-xs text-[#7a887e]"><ArrowDownUp aria-hidden="true" size={14} /> Marketplace listings</span>
           </div>
 
           {filteredTools.length ? (

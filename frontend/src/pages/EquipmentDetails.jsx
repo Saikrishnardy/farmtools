@@ -1,8 +1,11 @@
-import { useState } from "react";
-import { ArrowLeft, Heart, ImageOff, MapPin } from "lucide-react";
+import { useEffect, useState } from "react";
+import { AlertCircle, ArrowLeft, Heart, ImageOff, LoaderCircle, MapPin } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
+import { doc, onSnapshot } from "firebase/firestore";
+import { db } from "../firebase";
 import { tools } from "../data/tools";
 import { useWishlist } from "../context/WishlistContext";
+import { getFirestoreDocumentId, mapFirestoreTool } from "../utils/firestoreToolMapping";
 
 const priceFormatter = new Intl.NumberFormat("en-IN", {
   style: "currency",
@@ -12,10 +15,78 @@ const priceFormatter = new Intl.NumberFormat("en-IN", {
 
 export default function EquipmentDetails() {
   const { id } = useParams();
-  const tool = tools.find((item) => item.id === Number(id));
+  const mockTool = tools.find((item) => String(item.id) === id);
+  const firestoreId = mockTool ? null : getFirestoreDocumentId(id);
+  const [firestoreResult, setFirestoreResult] = useState({ routeId: null, status: "idle", tool: null, error: null });
   const [imageFailed, setImageFailed] = useState(false);
   const { isSaved, toggleWishlist } = useWishlist();
+  const currentResult = firestoreResult.routeId === id ? firestoreResult : null;
+  const firestoreStatus = currentResult?.status || (firestoreId ? "loading" : "idle");
+  const firestoreError = currentResult?.error || null;
+  const currentFirestoreTool = currentResult?.tool?.id === id ? currentResult.tool : null;
+  const tool = mockTool || currentFirestoreTool;
   const saved = tool ? isSaved(tool.id) : false;
+
+  useEffect(() => {
+    setImageFailed(false);
+
+    if (!firestoreId) {
+      setFirestoreResult({ routeId: id, status: "idle", tool: null, error: null });
+      return undefined;
+    }
+
+    setFirestoreResult({ routeId: id, status: "loading", tool: null, error: null });
+
+    const unsubscribe = onSnapshot(
+      doc(db, "tools", firestoreId),
+      (snapshot) => {
+        if (snapshot.exists()) {
+          setFirestoreResult({ routeId: id, status: "ready", tool: mapFirestoreTool(snapshot), error: null });
+        } else {
+          setFirestoreResult({ routeId: id, status: "not-found", tool: null, error: null });
+        }
+      },
+      (error) => {
+        console.error("Could not load equipment details:", error);
+        setFirestoreResult({ routeId: id, status: "error", tool: null, error });
+      },
+    );
+
+    return unsubscribe;
+  }, [firestoreId, id]);
+
+  if (!tool && firestoreStatus === "loading") {
+    return (
+      <main className="flex min-h-[65vh] items-center justify-center bg-[#f7f9f6] px-5 py-16">
+        <p role="status" className="inline-flex items-center gap-2 text-sm font-medium text-[#46614d]">
+          <LoaderCircle aria-hidden="true" size={18} className="animate-spin" />
+          Loading equipment details...
+        </p>
+      </main>
+    );
+  }
+
+  if (!tool && firestoreStatus === "error") {
+    return (
+      <main className="flex min-h-[65vh] items-center bg-[#f7f9f6] px-5 py-16">
+        <section className="mx-auto w-full max-w-xl rounded-2xl border border-amber-200 bg-white px-6 py-12 text-center shadow-[0_4px_16px_rgba(26,54,35,0.045)] sm:px-10">
+          <AlertCircle aria-hidden="true" size={28} className="mx-auto text-amber-700" />
+          <h1 className="font-display mt-3 text-3xl tracking-[-0.035em] text-[#1c3325] sm:text-4xl">
+            Equipment could not be loaded
+          </h1>
+          <p className="mt-3 text-sm leading-6 text-[#6a786e] sm:text-base">
+            {firestoreError?.code === "permission-denied"
+              ? "Firestore denied access to this listing."
+              : "There was a problem loading this listing. Please try again later."}
+          </p>
+          <Link to="/browse" className="mt-7 inline-flex items-center gap-2 rounded-lg bg-[#1d6a3d] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#165832]">
+            <ArrowLeft aria-hidden="true" size={16} />
+            Back to Browse Equipment
+          </Link>
+        </section>
+      </main>
+    );
+  }
 
   if (!tool) {
     return (

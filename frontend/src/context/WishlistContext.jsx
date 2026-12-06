@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { tools } from "../data/tools";
+import { getFirestoreDocumentId } from "../utils/firestoreToolMapping";
 
 const WISHLIST_STORAGE_KEY = "farmtools-wishlist-ids";
 const WishlistContext = createContext(null);
@@ -16,14 +17,16 @@ function readWishlistIds() {
     if (!Array.isArray(parsedValue)) return [];
 
     const ids = parsedValue.map((value) => {
+      if (typeof value === "string" && getFirestoreDocumentId(value)) return value;
       if (typeof value === "number") return value;
       if (typeof value === "string" && value.trim()) return Number(value);
       return Number.NaN;
     });
 
-    return [...new Set(ids.filter(
-      (id) => Number.isSafeInteger(id) && availableToolIds.has(id),
-    ))];
+    return [...new Set(ids.filter((id) => {
+      if (typeof id === "string") return Boolean(getFirestoreDocumentId(id));
+      return Number.isSafeInteger(id) && availableToolIds.has(id);
+    }))];
   } catch {
     return [];
   }
@@ -43,7 +46,9 @@ export function WishlistProvider({ children }) {
   const isSaved = (toolId) => wishlistIds.includes(toolId);
 
   const toggleWishlist = (toolId) => {
-    if (!availableToolIds.has(toolId)) return;
+    const isKnownMockId = typeof toolId === "number" && availableToolIds.has(toolId);
+    const isFirestoreId = Boolean(getFirestoreDocumentId(toolId));
+    if (!isKnownMockId && !isFirestoreId) return;
 
     setWishlistIds((currentIds) => {
       const uniqueIds = [...new Set(currentIds)];
