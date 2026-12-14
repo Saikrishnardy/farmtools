@@ -9,6 +9,30 @@
 **/.env.*
 !**/.env.example
 
+# Firebase and Google Cloud service-account credentials
+**/*service-account*.json
+**/*service_account*.json
+**/*serviceAccount*.json
+**/firebase-adminsdk-*.json
+**/firebase-admin-credentials*.json
+**/google-cloud-credentials*.json
+**/gcp-service-account*.json
+
+# Local-only credentials and private keys
+**/credentials.json
+**/credentials.local.*
+**/.credentials/
+**/.local-credentials/
+**/local-credentials/
+**/firebase-credentials/
+*.pem
+*.key
+**/id_rsa
+**/id_ed25519
+*.p12
+*.pfx
+*.jks
+
 # Logs
 *.log
 
