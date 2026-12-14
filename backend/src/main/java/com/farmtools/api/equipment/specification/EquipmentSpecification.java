@@ -3,6 +3,7 @@ package com.farmtools.api.equipment.specification;
 import com.farmtools.api.equipment.entity.Equipment;
 import com.farmtools.api.equipment.enums.EquipmentAvailability;
 import com.farmtools.api.equipment.enums.EquipmentCondition;
+import com.farmtools.api.equipment.enums.EquipmentStatus;
 import com.farmtools.api.equipment.enums.PricingUnit;
 import org.springframework.data.jpa.domain.Specification;
 
@@ -80,6 +81,14 @@ public final class EquipmentSpecification {
 
             return criteriaBuilder.and(predicates.toArray(Predicate[]::new));
         };
+    }
+
+    public static Specification<Equipment> ownedBy(String ownerId) {
+        return (root, query, criteriaBuilder) -> criteriaBuilder.equal(root.get("ownerId"), ownerId);
+    }
+
+    public static Specification<Equipment> withStatus(EquipmentStatus status) {
+        return (root, query, criteriaBuilder) -> criteriaBuilder.equal(root.get("status"), status);
     }
 
     private static String escapeLikeWildcards(String value) {

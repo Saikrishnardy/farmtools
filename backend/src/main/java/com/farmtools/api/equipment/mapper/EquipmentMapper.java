@@ -2,13 +2,14 @@ package com.farmtools.api.equipment.mapper;
 
 import com.farmtools.api.equipment.dto.request.EquipmentRequest;
 import com.farmtools.api.equipment.dto.response.EquipmentResponse;
+import com.farmtools.api.equipment.dto.response.PublicEquipmentResponse;
 import com.farmtools.api.equipment.entity.Equipment;
 import org.springframework.stereotype.Component;
 
 @Component
 public class EquipmentMapper {
 
-    public Equipment toEntity(EquipmentRequest request) {
+    public Equipment toEntity(EquipmentRequest request, String ownerId) {
         return new Equipment(
                 request.name(),
                 request.category(),
@@ -26,7 +27,7 @@ public class EquipmentMapper {
                 request.status(),
                 request.quantity(),
                 request.image(),
-                request.ownerId(),
+                ownerId,
                 null,
                 null
         );
@@ -54,6 +55,28 @@ public class EquipmentMapper {
                 equipment.getOwnerId(),
                 equipment.getCreatedAt(),
                 equipment.getUpdatedAt()
+        );
+    }
+
+    public PublicEquipmentResponse toPublicResponse(Equipment equipment) {
+        return new PublicEquipmentResponse(
+                equipment.getId(),
+                equipment.getName(),
+                equipment.getCategory(),
+                equipment.getBrand(),
+                equipment.getModel(),
+                equipment.getDescription(),
+                equipment.getCondition(),
+                equipment.getPrice(),
+                equipment.getPricingUnit(),
+                equipment.getDeposit(),
+                equipment.getLocation(),
+                equipment.getLatitude(),
+                equipment.getLongitude(),
+                equipment.getAvailability(),
+                equipment.getStatus(),
+                equipment.getQuantity(),
+                equipment.getImage()
         );
     }
 

@@ -4,8 +4,10 @@ import com.farmtools.api.equipment.entity.Equipment;
 import com.farmtools.api.equipment.dto.response.EquipmentPageResponse;
 import com.farmtools.api.equipment.dto.request.EquipmentRequest;
 import com.farmtools.api.equipment.dto.response.EquipmentResponse;
+import com.farmtools.api.equipment.dto.response.PublicEquipmentResponse;
 import com.farmtools.api.equipment.enums.EquipmentAvailability;
 import com.farmtools.api.equipment.enums.EquipmentCondition;
+import com.farmtools.api.equipment.enums.EquipmentStatus;
 import com.farmtools.api.equipment.mapper.EquipmentMapper;
 import com.farmtools.api.equipment.repository.EquipmentRepository;
 import com.farmtools.api.equipment.specification.EquipmentSpecification;
@@ -24,6 +26,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Function;
 
 @Service
 public class EquipmentService {
@@ -37,12 +40,12 @@ public class EquipmentService {
     }
 
     @Transactional(readOnly = true)
-    public EquipmentPageResponse getAllEquipment() {
+    public EquipmentPageResponse<PublicEquipmentResponse> getAllEquipment() {
         return getAllEquipment(null, null, null, null, null, null, null, 0, 20, "id", "asc");
     }
 
     @Transactional(readOnly = true)
-    public EquipmentPageResponse getAllEquipment(
+    public EquipmentPageResponse<PublicEquipmentResponse> getAllEquipment(
             String category,
             String location,
             BigDecimal minPrice,
@@ -55,7 +58,6 @@ public class EquipmentService {
             String sortBy,
             String direction
     ) {
-        Pageable pageable = createPageable(page, size, sortBy, direction);
         Specification<Equipment> specification = EquipmentSpecification.withFilters(
                 category,
                 location,
@@ -64,12 +66,52 @@ public class EquipmentService {
                 availability,
                 condition,
                 pricingUnit
-        );
+        ).and(EquipmentSpecification.withStatus(EquipmentStatus.ACTIVE));
 
-        Page<EquipmentResponse> equipmentPage = equipmentRepository.findAll(specification, pageable)
-                .map(equipmentMapper::toResponse);
+        return toPageResponse(specification, page, size, sortBy, direction, equipmentMapper::toPublicResponse);
+    }
 
-        return new EquipmentPageResponse(
+    @Transactional(readOnly = true)
+    public EquipmentPageResponse<EquipmentResponse> getMyEquipment(
+            String ownerId,
+            String category,
+            String location,
+            BigDecimal minPrice,
+            BigDecimal maxPrice,
+            EquipmentAvailability availability,
+            EquipmentCondition condition,
+            PricingUnit pricingUnit,
+            int page,
+            int size,
+            String sortBy,
+            String direction
+    ) {
+        Specification<Equipment> specification = EquipmentSpecification.withFilters(
+                category,
+                location,
+                minPrice,
+                maxPrice,
+                availability,
+                condition,
+                pricingUnit
+        ).and(EquipmentSpecification.ownedBy(ownerId));
+
+        return toPageResponse(specification, page, size, sortBy, direction, equipmentMapper::toResponse);
+    }
+
+    private <T> EquipmentPageResponse<T> toPageResponse(
+            Specification<Equipment> specification,
+            int page,
+            int size,
+            String sortBy,
+            String direction,
+            Function<Equipment, T> responseMapper
+    ) {
+        Pageable pageable = createPageable(page, size, sortBy, direction);
+        Page<T> equipmentPage = equipmentRepository.findAll(specification, pageable)
+                .map(responseMapper);
+
+        return new EquipmentPageResponse<>(
                 equipmentPage.getContent(),
                 equipmentPage.getNumber(),
                 equipmentPage.getSize(),
@@ -79,35 +121,42 @@ public class EquipmentService {
     }
 
     @Transactional(readOnly = true)
-    public EquipmentResponse getEquipmentById(Long id) {
-        return equipmentMapper.toResponse(findEquipmentOrThrow(id));
+    public PublicEquipmentResponse getEquipmentById(Long id) {
+        return equipmentMapper.toPublicResponse(findPublicEquipmentOrThrow(id));
     }
 
     @Transactional
-    public EquipmentResponse createEquipment(EquipmentRequest request) {
+    public EquipmentResponse createEquipment(EquipmentRequest request, String ownerId) {
         Instant now = Instant.now();
-        Equipment equipment = equipmentMapper.toEntity(request);
+        Equipment equipment = equipmentMapper.toEntity(request, ownerId);
         equipment.setCreatedAt(now);
         equipment.setUpdatedAt(now);
         return equipmentMapper.toResponse(equipmentRepository.save(equipment));
     }
 
     @Transactional
-    public EquipmentResponse updateEquipment(Long id, EquipmentRequest request) {
-        Equipment existingEquipment = findEquipmentOrThrow(id);
+    public EquipmentResponse updateEquipment(Long id, EquipmentRequest request, String ownerId) {
+        Equipment existingEquipment = findEquipmentOwnedByOrThrow(id, ownerId);
         equipmentMapper.updateEntity(existingEquipment, request);
         existingEquipment.setUpdatedAt(Instant.now());
         return equipmentMapper.toResponse(equipmentRepository.save(existingEquipment));
     }
 
     @Transactional
-    public void deleteEquipment(Long id) {
-        Equipment existingEquipment = findEquipmentOrThrow(id);
+    public void deleteEquipment(Long id, String ownerId) {
+        Equipment existingEquipment = findEquipmentOwnedByOrThrow(id, ownerId);
         equipmentRepository.delete(existingEquipment);
     }
 
-    private Equipment findEquipmentOrThrow(Long id) {
+    private Equipment findPublicEquipmentOrThrow(Long id) {
         return equipmentRepository.findById(id)
+                .filter(equipment -> equipment.getStatus() == EquipmentStatus.ACTIVE)
+                .orElseThrow(() -> new ResourceNotFoundException("Equipment not found with id: " + id));
+    }
+
+    private Equipment findEquipmentOwnedByOrThrow(Long id, String ownerId) {
+        return equipmentRepository.findById(id)
+                .filter(equipment -> ownerId.equals(equipment.getOwnerId()))
                 .orElseThrow(() -> new ResourceNotFoundException("Equipment not found with id: " + id));
     }
 
