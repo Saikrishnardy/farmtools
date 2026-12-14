@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { tools } from "../data/tools";
 import { getFirestoreDocumentId } from "../utils/firestoreToolMapping";
+import { createBackendToolId, getBackendEquipmentId } from "../utils/backendToolMapping";
 
 const WISHLIST_STORAGE_KEY = "farmtools-wishlist-ids";
 const WishlistContext = createContext(null);
@@ -18,13 +19,17 @@ function readWishlistIds() {
 
     const ids = parsedValue.map((value) => {
       if (typeof value === "string" && getFirestoreDocumentId(value)) return value;
+      const backendId = getBackendEquipmentId(value);
+      if (backendId !== null) return createBackendToolId(backendId);
       if (typeof value === "number") return value;
       if (typeof value === "string" && value.trim()) return Number(value);
       return Number.NaN;
     });
 
     return [...new Set(ids.filter((id) => {
-      if (typeof id === "string") return Boolean(getFirestoreDocumentId(id));
+      if (typeof id === "string") {
+        return Boolean(getFirestoreDocumentId(id)) || getBackendEquipmentId(id) !== null;
+      }
       return Number.isSafeInteger(id) && availableToolIds.has(id);
     }))];
   } catch {
@@ -48,13 +53,16 @@ export function WishlistProvider({ children }) {
   const toggleWishlist = (toolId) => {
     const isKnownMockId = typeof toolId === "number" && availableToolIds.has(toolId);
     const isFirestoreId = Boolean(getFirestoreDocumentId(toolId));
-    if (!isKnownMockId && !isFirestoreId) return;
+    const backendId = getBackendEquipmentId(toolId);
+    const normalizedToolId = backendId === null ? toolId : createBackendToolId(backendId);
+    const isBackendId = backendId !== null;
+    if (!isKnownMockId && !isFirestoreId && !isBackendId) return;
 
     setWishlistIds((currentIds) => {
       const uniqueIds = [...new Set(currentIds)];
-      return uniqueIds.includes(toolId)
-        ? uniqueIds.filter((id) => id !== toolId)
-        : [...uniqueIds, toolId];
+      return uniqueIds.includes(normalizedToolId)
+        ? uniqueIds.filter((id) => id !== normalizedToolId)
+        : [...uniqueIds, normalizedToolId];
     });
   };
 

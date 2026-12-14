@@ -1,8 +1,8 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { AlertCircle, CheckCircle2, ImagePlus, LoaderCircle, MapPin, Pencil, Trash2, UploadCloud, X } from "lucide-react";
 import { auth, db } from "../firebase";
+import { onAuthStateChanged } from "firebase/auth";
 import {
-  addDoc,
   collection,
   query,
   where,
@@ -13,16 +13,33 @@ import {
 } from "firebase/firestore";
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
+import {
+  createEquipment,
+  deleteEquipment,
+  EquipmentApiError,
+  getMyEquipment,
+  updateEquipment,
+} from "../services/equipmentService";
+import {
+  mapEquipmentToToolForm,
+  mapToolToEquipmentRequest,
+} from "../services/equipmentFormMapping.mjs";
+
+export { mapToolToEquipmentRequest } from "../services/equipmentFormMapping.mjs";
 
 const emptyTool = {
   name: "",
   category: "",
+  brand: "",
+  model: "",
   description: "",
   condition: "Good",
   price: "",
   deposit: "",
   location: "",
   availability: "Available",
+  pricingUnit: "DAY",
+  quantity: 1,
   image: "",
 };
 
@@ -80,37 +97,99 @@ function ListTool() {
   const [imageFile, setImageFile] = useState(null);
   const [imagePreview, setImagePreview] = useState("");
   const [previewFailed, setPreviewFailed] = useState(false);
-  const [myTools, setMyTools] = useState([]);
-  const [editId, setEditId] = useState(null);
+  const [firestoreTools, setFirestoreTools] = useState([]);
+  const [backendTools, setBackendTools] = useState([]);
+  const [firestoreLoading, setFirestoreLoading] = useState(false);
+  const [backendLoading, setBackendLoading] = useState(false);
+  const [authReady, setAuthReady] = useState(false);
+  const [currentUser, setCurrentUser] = useState(auth.currentUser);
+  const [firestoreError, setFirestoreError] = useState("");
+  const [backendError, setBackendError] = useState("");
+  const [backendPage, setBackendPage] = useState(null);
+  const [editTarget, setEditTarget] = useState(null);
   const [operation, setOperation] = useState(null);
   const [feedback, setFeedback] = useState(null);
   const operationLock = useRef(false);
   const navigate = useNavigate();
 
+  useEffect(() => onAuthStateChanged(auth, (user) => {
+    setCurrentUser(user);
+    setAuthReady(true);
+  }), []);
+
+  const refreshBackendListings = useCallback(async (userId = currentUser?.uid) => {
+    if (!userId || auth.currentUser?.uid !== userId) return;
+
+    setBackendLoading(true);
+    setBackendError("");
+    try {
+      const page = await getMyEquipment({ page: 0, size: 100 });
+      if (auth.currentUser?.uid !== userId) return;
+      setBackendPage(page);
+      setBackendTools(page.content.map((equipment) => ({
+        ...equipment,
+        id: `backend-${equipment.id}`,
+        backendId: equipment.id,
+        source: "backend",
+      })));
+    } catch (error) {
+      if (auth.currentUser?.uid !== userId) return;
+      setBackendTools([]);
+      setBackendPage(null);
+      setBackendError(error instanceof Error
+        ? error.message
+        : "Your backend listings could not be loaded. Please try again.");
+    } finally {
+      if (auth.currentUser?.uid === userId) setBackendLoading(false);
+    }
+  }, [currentUser?.uid]);
+
   useEffect(() => {
-    if (!auth.currentUser) return;
+    if (!authReady) return undefined;
+    setFirestoreTools([]);
+    setBackendTools([]);
+    setBackendPage(null);
+    setFirestoreError("");
+    setBackendError("");
+
+    if (!currentUser) {
+      setFirestoreLoading(false);
+      setBackendLoading(false);
+      return undefined;
+    }
 
     const q = query(
       collection(db, "tools"),
-      where("ownerId", "==", auth.currentUser.uid)
+      where("ownerId", "==", currentUser.uid)
     );
+    setFirestoreLoading(true);
     const unsubscribe = onSnapshot(
       q,
       (snapshot) => {
         const list = snapshot.docs.map((document) => ({
-          id: document.id,
           ...document.data(),
+          id: document.id,
+          source: "firestore",
         }));
-        setMyTools(list);
+        setFirestoreTools(list);
+        setFirestoreError("");
+        setFirestoreLoading(false);
       },
       (error) => {
         console.error("Error loading user's tools:", error);
-        setFeedback({ type: "error", message: "Your listings could not be loaded. Please try again." });
+        setFirestoreError("Your Firestore listings could not be loaded. Please try again.");
+        setFirestoreLoading(false);
       }
     );
 
+    refreshBackendListings(currentUser.uid);
     return () => unsubscribe();
-  }, [auth.currentUser]);
+  }, [authReady, currentUser, refreshBackendListings]);
+
+  const myTools = [
+    ...firestoreTools.map((listing) => ({ ...listing, source: "firestore" })),
+    ...backendTools,
+  ];
 
   useEffect(() => {
     if (!imageFile) {
@@ -155,6 +234,7 @@ function ListTool() {
     setOperation(imageFile ? "uploading" : "saving");
     setFeedback(null);
     let imageUploadFailed = false;
+    const activeEdit = editTarget;
 
     try {
       let imageUrl = tool.image;
@@ -173,35 +253,73 @@ function ListTool() {
         setOperation("saving");
       }
 
-      if (editId) {
-        await updateDoc(doc(db, "tools", editId), {
-          ...tool,
+      if (activeEdit?.source === "firestore") {
+        const firestoreFields = {
+          name: tool.name,
+          category: tool.category,
+          brand: tool.brand,
+          model: tool.model,
+          description: tool.description,
+          condition: tool.condition,
+          price: tool.price,
+          deposit: tool.deposit,
+          location: tool.location,
+          availability: tool.availability,
+          quantity: Number(tool.quantity) || 1,
           image: imageUrl,
+        };
+        await updateDoc(doc(db, "tools", activeEdit.id), {
+          ...firestoreFields,
         });
+      } else if (activeEdit?.source === "backend") {
+        const equipmentRequest = mapToolToEquipmentRequest(
+          tool,
+          imageUrl,
+          auth.currentUser.uid,
+          {
+            status: activeEdit.status,
+            originalEquipment: activeEdit.originalEquipment,
+          },
+        );
+        await updateEquipment(activeEdit.backendId, equipmentRequest);
+        await refreshBackendListings(auth.currentUser.uid);
       } else {
-        await addDoc(collection(db, "tools"), {
-          ...tool,
-          image: imageUrl,
-          ownerId: auth.currentUser.uid,
-          createdAt: new Date(),
-        });
+        if (!imageUrl) {
+          throw new Error("Upload an equipment image before publishing this listing.");
+        }
+
+        const equipmentRequest = mapToolToEquipmentRequest(
+          tool,
+          imageUrl,
+          auth.currentUser.uid,
+        );
+        await createEquipment(equipmentRequest);
       }
 
       setTool(emptyTool);
       setImageFile(null);
       setPreviewFailed(false);
-      setEditId(null);
+      setEditTarget(null);
       setFeedback({
         type: "success",
-        message: editId ? "Your equipment listing was updated." : "Your equipment was listed successfully.",
+        message: activeEdit ? "Your equipment listing was updated." : "Your equipment was listed successfully.",
       });
     } catch (error) {
       console.error("Error while saving tool:", error);
+      const errorMessage = error instanceof Error
+        ? error.message
+        : "An unexpected error occurred.";
       setFeedback({
         type: "error",
         message: imageUploadFailed
           ? "The image could not be uploaded. Your listing was not saved. Please try again."
-          : "Your listing could not be saved. Please check your connection and try again.",
+          : activeEdit
+            ? activeEdit.source === "backend"
+              ? `Your backend listing could not be updated: ${errorMessage}`
+              : "Your existing Firestore listing could not be updated. Please try again."
+            : error instanceof EquipmentApiError
+              ? `The backend could not create your listing: ${errorMessage}`
+              : `Your listing could not be created: ${errorMessage}`,
       });
     } finally {
       operationLock.current = false;
@@ -209,7 +327,7 @@ function ListTool() {
     }
   };
 
-  const handleDelete = async (id) => {
+  const handleDelete = async (listing) => {
     if (operationLock.current) return;
 
     operationLock.current = true;
@@ -217,17 +335,29 @@ function ListTool() {
     setFeedback(null);
 
     try {
-      await deleteDoc(doc(db, "tools", id));
-      if (editId === id) {
+      if (listing.source === "backend" && listing.backendId !== undefined) {
+        await deleteEquipment(listing.backendId);
+        await refreshBackendListings(auth.currentUser?.uid);
+      } else if (listing.source === "firestore" && typeof listing.id === "string") {
+        await deleteDoc(doc(db, "tools", listing.id));
+      } else {
+        throw new Error("The listing source could not be identified. No listing was deleted.");
+      }
+      if (editTarget?.source === listing.source && editTarget.id === listing.id) {
         setTool(emptyTool);
         setImageFile(null);
         setPreviewFailed(false);
-        setEditId(null);
+        setEditTarget(null);
       }
       setFeedback({ type: "success", message: "The equipment listing was deleted." });
     } catch (error) {
       console.error("Error while deleting tool:", error);
-      setFeedback({ type: "error", message: "The listing could not be deleted. Please try again." });
+      setFeedback({
+        type: "error",
+        message: listing.source === "backend" && error instanceof Error
+          ? `The backend listing could not be deleted: ${error.message}`
+          : "The listing could not be deleted. Please try again.",
+      });
     } finally {
       operationLock.current = false;
       setOperation(null);
@@ -236,10 +366,17 @@ function ListTool() {
 
   const handleEdit = (listing) => {
     if (operationLock.current) return;
-    setTool(listing);
+    setTool({ ...emptyTool, ...mapEquipmentToToolForm(listing) });
     setImageFile(null);
     setPreviewFailed(false);
-    setEditId(listing.id);
+    setEditTarget({
+      source: listing.source,
+      id: listing.id,
+      backendId: listing.backendId,
+      ownerId: listing.ownerId,
+      status: listing.source === "backend" ? listing.status : "ACTIVE",
+      originalEquipment: listing.source === "backend" ? listing : null,
+    });
     setFeedback(null);
     document.getElementById("equipment-listing-form")?.scrollIntoView({
       behavior: "smooth",
@@ -285,7 +422,7 @@ function ListTool() {
               <LoaderCircle aria-hidden="true" size={18} className="animate-spin" />
               {operation === "uploading" ? "Uploading image to Cloudinary..." :
                 operation === "deleting" ? "Deleting listing..." :
-                  editId ? "Updating your listing..." : "Saving your listing..."}
+                  editTarget ? "Updating your listing..." : "Saving your listing..."}
             </div>
           )}
         </div>
@@ -297,10 +434,10 @@ function ListTool() {
                 Equipment information
               </p>
               <h2 id="form-heading" className="mt-1 text-xl font-semibold tracking-tight text-[#203729] sm:text-2xl">
-                {editId ? "Update your listing" : "Create a new listing"}
+                {editTarget ? "Update your listing" : "Create a new listing"}
               </h2>
             </div>
-            {editId && (
+            {editTarget && (
               <span className="rounded-full bg-[#eff5ed] px-3 py-1.5 text-xs font-semibold text-[#46614d]">
                 Editing listing
               </span>
@@ -341,6 +478,32 @@ function ListTool() {
                   />
                 </label>
 
+                <label className="text-sm font-medium text-[#43584a]" htmlFor="tool-brand">
+                  Brand <span className="font-normal text-[#718076]">(optional)</span>
+                  <input
+                    id="tool-brand"
+                    type="text"
+                    placeholder="e.g. Mahindra"
+                    className="mt-1.5 h-11 w-full rounded-lg border border-[#dfe7df] bg-white px-3.5 text-sm font-normal text-[#304638] outline-none transition placeholder:text-[#9aa69d] focus:border-[#8eaf94] focus:ring-4 focus:ring-[#1d6a3d]/10 disabled:bg-[#f7f9f6]"
+                    value={tool.brand}
+                    onChange={(event) => setTool({ ...tool, brand: event.target.value })}
+                    disabled={isBusy}
+                  />
+                </label>
+
+                <label className="text-sm font-medium text-[#43584a]" htmlFor="tool-model">
+                  Model <span className="font-normal text-[#718076]">(optional)</span>
+                  <input
+                    id="tool-model"
+                    type="text"
+                    placeholder="e.g. 575 DI"
+                    className="mt-1.5 h-11 w-full rounded-lg border border-[#dfe7df] bg-white px-3.5 text-sm font-normal text-[#304638] outline-none transition placeholder:text-[#9aa69d] focus:border-[#8eaf94] focus:ring-4 focus:ring-[#1d6a3d]/10 disabled:bg-[#f7f9f6]"
+                    value={tool.model}
+                    onChange={(event) => setTool({ ...tool, model: event.target.value })}
+                    disabled={isBusy}
+                  />
+                </label>
+
                 <label className="text-sm font-medium text-[#43584a] sm:col-span-2" htmlFor="tool-description">
                   Description
                   <textarea
@@ -363,7 +526,7 @@ function ListTool() {
               </h3>
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <label className="text-sm font-medium text-[#43584a]" htmlFor="tool-price">
-                  Rental price <span className="font-normal text-[#718076]">(per day)</span>
+                  Rental price <span className="font-normal text-[#718076]">(per {tool.pricingUnit.toLocaleLowerCase()})</span>
                   <div className="relative mt-1.5">
                     <span aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-[#86938a]">?</span>
                     <input
@@ -377,6 +540,22 @@ function ListTool() {
                       disabled={isBusy}
                     />
                   </div>
+                </label>
+
+                <label className="text-sm font-medium text-[#43584a]" htmlFor="tool-pricing-unit">
+                  Pricing unit
+                  <select
+                    id="tool-pricing-unit"
+                    className="mt-1.5 h-11 w-full rounded-lg border border-[#dfe7df] bg-white px-3.5 text-sm font-normal text-[#304638] outline-none transition focus:border-[#8eaf94] focus:ring-4 focus:ring-[#1d6a3d]/10 disabled:bg-[#f7f9f6]"
+                    value={tool.pricingUnit}
+                    onChange={(event) => setTool({ ...tool, pricingUnit: event.target.value })}
+                    disabled={isBusy}
+                  >
+                    <option value="HOUR">Per hour</option>
+                    <option value="DAY">Per day</option>
+                    <option value="WEEK">Per week</option>
+                    <option value="MONTH">Per month</option>
+                  </select>
                 </label>
 
                 <label className="text-sm font-medium text-[#43584a]" htmlFor="tool-deposit">
@@ -393,6 +572,21 @@ function ListTool() {
                       disabled={isBusy}
                     />
                   </div>
+                </label>
+
+                <label className="text-sm font-medium text-[#43584a]" htmlFor="tool-quantity">
+                  Quantity
+                  <input
+                    id="tool-quantity"
+                    type="number"
+                    min="1"
+                    step="1"
+                    className="mt-1.5 h-11 w-full rounded-lg border border-[#dfe7df] bg-white px-3.5 text-sm font-normal text-[#304638] outline-none transition placeholder:text-[#9aa69d] focus:border-[#8eaf94] focus:ring-4 focus:ring-[#1d6a3d]/10 disabled:bg-[#f7f9f6]"
+                    value={tool.quantity}
+                    onChange={(event) => setTool({ ...tool, quantity: event.target.value })}
+                    required
+                    disabled={isBusy}
+                  />
                 </label>
 
                 <label className="text-sm font-medium text-[#43584a]" htmlFor="tool-location">
@@ -422,8 +616,9 @@ function ListTool() {
                     disabled={isBusy}
                   >
                     <option>New</option>
+                    <option>Excellent</option>
                     <option>Good</option>
-                    <option>Used</option>
+                    <option>Fair</option>
                     <option>Needs Repair</option>
                   </select>
                 </label>
@@ -439,6 +634,7 @@ function ListTool() {
                   >
                     <option>Available</option>
                     <option>Currently Rented</option>
+                    <option>Maintenance</option>
                   </select>
                 </label>
               </div>
@@ -513,12 +709,12 @@ function ListTool() {
                     <LoaderCircle aria-hidden="true" size={17} className="animate-spin" />
                     {operation === "uploading" ? "Uploading image..." :
                       operation === "deleting" ? "Deleting..." :
-                        editId ? "Updating listing..." : "Saving listing..."}
+                        editTarget ? "Updating listing..." : "Saving listing..."}
                   </>
                 ) : (
                   <>
                     <ImagePlus aria-hidden="true" size={17} />
-                    {editId ? "Update Listing" : "List Equipment"}
+                    {editTarget ? "Update Listing" : "List Equipment"}
                   </>
                 )}
               </button>
@@ -539,7 +735,31 @@ function ListTool() {
             </span>
           </div>
 
-          {myTools.length === 0 ? (
+          <div className="mb-4 space-y-2">
+            {firestoreLoading && (
+              <p role="status" className="flex items-center gap-2 rounded-lg border border-[#e1e9e1] bg-white px-3 py-2 text-sm text-[#637568]">
+                <LoaderCircle aria-hidden="true" size={16} className="animate-spin" /> Loading Firestore listings...
+              </p>
+            )}
+            {backendLoading && (
+              <p role="status" className="flex items-center gap-2 rounded-lg border border-[#e1e9e1] bg-white px-3 py-2 text-sm text-[#637568]">
+                <LoaderCircle aria-hidden="true" size={16} className="animate-spin" /> Loading backend listings...
+              </p>
+            )}
+            {firestoreError && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">{firestoreError}</p>}
+            {backendError && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">Backend listings: {backendError}</p>}
+            {backendPage && backendPage.totalElements > backendPage.content.length && (
+              <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                Showing {backendPage.content.length} of {backendPage.totalElements} backend listings. More are available on later pages.
+              </p>
+            )}
+          </div>
+
+          {myTools.length === 0 && (firestoreLoading || backendLoading || !authReady) ? (
+            <div role="status" className="flex items-center justify-center gap-2 rounded-2xl border border-[#e4ebe4] bg-white px-5 py-10 text-sm text-[#637568]">
+              <LoaderCircle aria-hidden="true" size={18} className="animate-spin" /> Loading your listings...
+            </div>
+          ) : myTools.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-[#d5e1d6] bg-white px-5 py-12 text-center">
               <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#f0f5ef] text-[#63806a]">
                 <ImagePlus aria-hidden="true" size={21} />
@@ -554,13 +774,16 @@ function ListTool() {
                   <div className="flex gap-4 p-4">
                     <ListingImage src={listing.image} alt={listing.name} className="h-20 w-24 shrink-0 rounded-lg sm:h-24 sm:w-32" />
                     <div className="min-w-0 flex-1">
+                      <span className="inline-flex rounded-full bg-[#f0f5ef] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#49644e]">
+                        {listing.source === "backend" ? "Backend" : "Firestore"}
+                      </span>
                       <p className="truncate text-xs font-semibold uppercase tracking-wide text-[#63806a]">{listing.category}</p>
                       <h3 className="mt-1 line-clamp-1 text-base font-semibold text-[#203729]" title={listing.name}>{listing.name}</h3>
                       <div className="mt-2 flex items-center gap-1.5 text-xs text-[#6d7b71]">
                         <MapPin aria-hidden="true" size={14} className="shrink-0" />
                         <span className="truncate">{listing.location}</span>
                       </div>
-                      <p className="mt-1 text-xs text-[#718076]">Condition: {listing.condition}</p>
+                      <p className="mt-1 text-xs text-[#718076]">Condition: {listing.displayValues?.condition || listing.condition}</p>
                     </div>
                   </div>
 
@@ -572,7 +795,7 @@ function ListTool() {
                       </span>
                     </p>
                     <span className="rounded-full bg-[#f0f5ef] px-2.5 py-1 text-xs font-medium text-[#49644e]">
-                      {listing.availability}
+                      {listing.displayValues?.availability || listing.availability}
                     </span>
                   </div>
 
@@ -590,7 +813,7 @@ function ListTool() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => handleDelete(listing.id)}
+                      onClick={() => handleDelete(listing)}
                       disabled={isBusy}
                       className="inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-lg border border-[#f0d8d8] px-3 py-2 text-sm font-semibold text-[#a14444] transition hover:bg-[#fff5f5] disabled:cursor-not-allowed disabled:opacity-50"
                     >

@@ -1,8 +1,10 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AlertCircle, ArrowDownUp, LoaderCircle, Search, SlidersHorizontal, X } from "lucide-react";
 import ToolCard from "../components/ToolCard";
 import { EQUIPMENT_CATEGORIES, tools } from "../data/tools";
 import { useFirestoreTools } from "../hooks/useFirestoreTools";
+import { getEquipment } from "../services/equipmentService";
+import { combineEquipmentPageContent } from "../services/equipmentPageUtils.mjs";
 import { filterTools } from "../utils/filterTools";
 
 const initialFilters = {
@@ -14,11 +16,74 @@ const initialFilters = {
 };
 
 const categoryOptions = ["All Equipment", ...EQUIPMENT_CATEGORIES];
+const BACKEND_PAGE_SIZE = 100;
+
+async function getAllBackendEquipment() {
+  const firstPage = await getEquipment({ page: 0, size: BACKEND_PAGE_SIZE });
+  const remainingPages = await Promise.all(
+    Array.from({ length: Math.max(0, firstPage.totalPages - 1) }, (_, index) =>
+      getEquipment({ page: index + 1, size: BACKEND_PAGE_SIZE }),
+    ),
+  );
+
+  return {
+    ...firstPage,
+    content: combineEquipmentPageContent([firstPage, ...remainingPages]),
+  };
+}
 
 export default function BrowseTools() {
   const [filters, setFilters] = useState(initialFilters);
-  const { firestoreTools, loading: firestoreLoading, error: firestoreError } = useFirestoreTools();
-  const allTools = useMemo(() => [...tools, ...firestoreTools], [firestoreTools]);
+  const [backendPage, setBackendPage] = useState(null);
+  const [backendLoading, setBackendLoading] = useState(true);
+  const [backendError, setBackendError] = useState(null);
+  const {
+    firestoreTools,
+    loading: firestoreLoading,
+    error: firestoreError,
+  } = useFirestoreTools(import.meta.env.DEV);
+
+  useEffect(() => {
+    let isCurrent = true;
+
+    getAllBackendEquipment()
+      .then((page) => {
+        if (isCurrent) setBackendPage(page);
+      })
+      .catch((error) => {
+        if (isCurrent) setBackendError(error);
+      })
+      .finally(() => {
+        if (isCurrent) setBackendLoading(false);
+      });
+
+    return () => {
+      isCurrent = false;
+    };
+  }, []);
+
+  const backendTools = useMemo(() => {
+    const seenBackendIds = new Set();
+    return (backendPage?.content || []).reduce((listings, equipment) => {
+      if (seenBackendIds.has(equipment.id)) return listings;
+      seenBackendIds.add(equipment.id);
+      listings.push({
+        ...equipment,
+        id: `backend-${equipment.id}`,
+        backendId: equipment.id,
+        source: "backend",
+      });
+      return listings;
+    }, []);
+  }, [backendPage]);
+
+  const allTools = useMemo(() => {
+    const listings = [...backendTools];
+    if (import.meta.env.DEV) {
+      listings.unshift(...tools, ...firestoreTools);
+    }
+    return listings;
+  }, [firestoreTools, backendTools]);
   const filteredTools = useMemo(() => filterTools(allTools, filters), [allTools, filters]);
   const locations = useMemo(
     () => [...new Set(allTools.map((tool) => tool.location).filter(Boolean))].sort((a, b) => a.localeCompare(b)),
@@ -26,14 +91,14 @@ export default function BrowseTools() {
   );
   const availableCategories = useMemo(() => {
     const categories = new Map(EQUIPMENT_CATEGORIES.map((category) => [category.toLocaleLowerCase(), category]));
-    firestoreTools.forEach((tool) => {
+    [...(import.meta.env.DEV ? firestoreTools : []), ...backendTools].forEach((tool) => {
       const category = tool.category?.trim();
       if (category && !categories.has(category.toLocaleLowerCase())) {
         categories.set(category.toLocaleLowerCase(), category);
       }
     });
     return [...categoryOptions, ...[...categories.values()].filter((category) => !EQUIPMENT_CATEGORIES.includes(category))];
-  }, [firestoreTools]);
+  }, [firestoreTools, backendTools]);
   const hasActiveFilters = Object.entries(filters).some(([key, value]) => value !== initialFilters[key]);
 
   const updateFilter = (key, value) => {
@@ -127,13 +192,44 @@ export default function BrowseTools() {
         </section>
 
         <section aria-labelledby="equipment-results-heading" className="mt-8">
-          {firestoreLoading && (
+          {backendLoading && (
+            <div role="status" aria-live="polite" className="mb-4 flex items-center gap-2 rounded-xl border border-[#dce8dc] bg-white px-4 py-3 text-sm text-[#46614d]">
+              <LoaderCircle aria-hidden="true" size={17} className="animate-spin" />
+              {import.meta.env.DEV
+                ? "Loading FarmTools equipment. Local and community listings remain available."
+                : "Loading equipment from the FarmTools catalog..."}
+            </div>
+          )}
+          {backendError && (
+            <div role="status" className="mb-4 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+              <AlertCircle aria-hidden="true" size={17} className="mt-0.5 shrink-0" />
+              <span>
+                {import.meta.env.DEV
+                  ? "Backend listings could not be loaded. Local and community listings are still available."
+                  : "Equipment could not be loaded from the FarmTools catalog."}{" "}
+                {backendError.message}
+              </span>
+            </div>
+          )}
+          {!backendLoading && !backendError && backendTools.length === 0 && (
+            <div className="mb-4 rounded-xl border border-[#e4ebe4] bg-white px-4 py-3 text-sm text-[#65746a]">
+              {import.meta.env.DEV
+                ? "No backend listings yet. Local and community listings remain available."
+                : "No equipment listings are currently available."}
+            </div>
+          )}
+          {!backendLoading && !backendError && backendPage?.totalElements > backendTools.length && (
+            <div role="status" className="mb-4 rounded-xl border border-[#e4ebe4] bg-white px-4 py-3 text-sm text-[#65746a]">
+              Showing {backendTools.length} of {backendPage.totalElements} backend listings. More listings are available beyond the first page.
+            </div>
+          )}
+          {import.meta.env.DEV && firestoreLoading && (
             <div role="status" aria-live="polite" className="mb-4 flex items-center gap-2 rounded-xl border border-[#dce8dc] bg-white px-4 py-3 text-sm text-[#46614d]">
               <LoaderCircle aria-hidden="true" size={17} className="animate-spin" />
               Loading community equipment listings. Sample listings remain available below.
             </div>
           )}
-          {firestoreError && (
+          {import.meta.env.DEV && firestoreError && (
             <div role="status" className="mb-4 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
               <AlertCircle aria-hidden="true" size={17} className="mt-0.5 shrink-0" />
               <span>
@@ -143,7 +239,7 @@ export default function BrowseTools() {
               </span>
             </div>
           )}
-          {!firestoreLoading && !firestoreError && firestoreTools.length === 0 && (
+          {import.meta.env.DEV && !firestoreLoading && !firestoreError && firestoreTools.length === 0 && (
             <div className="mb-4 rounded-xl border border-[#e4ebe4] bg-white px-4 py-3 text-sm text-[#65746a]">
               No community listings yet. Local sample equipment is shown below.
             </div>

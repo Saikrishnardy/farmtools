@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { AlertCircle, Heart, LoaderCircle } from "lucide-react";
 import { Link } from "react-router-dom";
 import ToolCard from "../components/ToolCard";
@@ -5,15 +6,72 @@ import { tools } from "../data/tools";
 import { useWishlist } from "../context/WishlistContext";
 import { useFirestoreTools } from "../hooks/useFirestoreTools";
 import { getFirestoreDocumentId } from "../utils/firestoreToolMapping";
+import { createBackendToolId, getBackendEquipmentId } from "../utils/backendToolMapping";
+import { EquipmentApiError, getEquipmentById } from "../services/equipmentService";
 
 export default function Wishlist() {
   const { wishlistIds } = useWishlist();
   const hasSavedFirestoreIds = wishlistIds.some((id) => Boolean(getFirestoreDocumentId(id)));
+  const backendIds = [...new Set(wishlistIds.map(getBackendEquipmentId).filter((id) => id !== null))];
+  const backendIdsKey = backendIds.join(",");
+  const hasSavedBackendIds = backendIds.length > 0;
   const { firestoreTools, loading: firestoreLoading, error: firestoreError } = useFirestoreTools(hasSavedFirestoreIds);
-  const availableTools = [...tools, ...firestoreTools];
+  const [backendResult, setBackendResult] = useState({ loading: false, tools: [], missingCount: 0, error: "" });
+
+  useEffect(() => {
+    if (!backendIdsKey) {
+      setBackendResult({ loading: false, tools: [], missingCount: 0, error: "" });
+      return undefined;
+    }
+
+    let isCurrent = true;
+    const idsToFetch = backendIdsKey.split(",").map(Number);
+    setBackendResult((current) => ({ ...current, loading: true, error: "", missingCount: 0 }));
+
+    Promise.all(idsToFetch.map(async (backendId) => {
+      try {
+        const equipment = await getEquipmentById(backendId);
+        return { equipment, missing: false, error: "" };
+      } catch (error) {
+        if (error instanceof EquipmentApiError && error.status === 404) {
+          return { equipment: null, missing: true, error: "" };
+        }
+        return {
+          equipment: null,
+          missing: false,
+          error: error instanceof Error ? error.message : "A saved backend listing could not be loaded.",
+        };
+      }
+    })).then((results) => {
+      if (!isCurrent) return;
+      const loadedTools = results
+        .filter((result) => result.equipment)
+        .map(({ equipment }) => ({
+          ...equipment,
+          id: createBackendToolId(equipment.id),
+          backendId: equipment.id,
+          source: "backend",
+        }));
+      const errors = results.map((result) => result.error).filter(Boolean);
+      setBackendResult({
+        loading: false,
+        tools: loadedTools,
+        missingCount: results.filter((result) => result.missing).length,
+        error: errors.length ? errors[0] : "",
+      });
+    });
+
+    return () => {
+      isCurrent = false;
+    };
+  }, [backendIdsKey]);
+
+  const availableTools = [...tools, ...firestoreTools, ...backendResult.tools];
   const savedTools = wishlistIds
     .map((id) => availableTools.find((tool) => tool.id === id))
     .filter(Boolean);
+  const isLoadingSavedListings = (hasSavedFirestoreIds && firestoreLoading)
+    || (hasSavedBackendIds && backendResult.loading);
 
   return (
     <main className="min-h-[70vh] bg-[#f7f9f6]">
@@ -43,17 +101,30 @@ export default function Wishlist() {
             </span>
           </div>
         )}
-        {hasSavedFirestoreIds && firestoreLoading && savedTools.length === 0 ? (
+        {backendResult.error && (
+          <div role="status" className="mx-auto mt-4 flex max-w-2xl items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            <AlertCircle aria-hidden="true" size={17} className="mt-0.5 shrink-0" />
+            <span>Saved backend listings could not be loaded. {backendResult.error}</span>
+          </div>
+        )}
+        {backendResult.missingCount > 0 && !backendResult.loading && (
+          <p role="status" className="mx-auto mt-4 max-w-2xl rounded-xl border border-[#e4ebe4] bg-white px-4 py-3 text-sm text-[#65746a]">
+            {backendResult.missingCount === 1
+              ? "One saved backend listing is no longer available."
+              : `${backendResult.missingCount} saved backend listings are no longer available.`}
+          </p>
+        )}
+        {isLoadingSavedListings && savedTools.length === 0 ? (
           <div role="status" className="mx-auto mt-9 flex max-w-2xl items-center justify-center gap-2 rounded-2xl border border-[#e4ebe4] bg-white px-5 py-12 text-sm text-[#46614d]">
             <LoaderCircle aria-hidden="true" size={18} className="animate-spin" />
             Loading your saved listings...
           </div>
         ) : savedTools.length ? (
           <section aria-label="Saved equipment" className="mt-9">
-            {hasSavedFirestoreIds && firestoreLoading && (
+            {isLoadingSavedListings && (
               <p role="status" className="mb-4 flex items-center gap-2 text-sm text-[#65746a]">
                 <LoaderCircle aria-hidden="true" size={16} className="animate-spin" />
-                Checking saved community listings...
+                Checking saved listings...
               </p>
             )}
             <p className="mb-4 text-sm text-[#65746a]" aria-live="polite">
@@ -64,11 +135,24 @@ export default function Wishlist() {
               {savedTools.map((tool) => <ToolCard key={tool.id} tool={tool} />)}
             </div>
           </section>
-        ) : firestoreError ? (
+        ) : firestoreError || backendResult.error ? (
           <section className="mx-auto mt-9 max-w-2xl rounded-2xl border border-[#e4ebe4] bg-white px-5 py-12 text-center">
             <h2 className="text-lg font-semibold text-[#294331]">Saved listings are unavailable</h2>
             <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-[#718076]">
               Your saved equipment IDs are still stored on this device. Browse listings and try again later.
+            </p>
+            <Link
+              to="/browse"
+              className="mt-5 inline-flex min-h-11 items-center justify-center rounded-lg bg-[#1d6a3d] px-4 py-2.5 text-sm font-semibold text-white no-underline transition hover:bg-[#165832]"
+            >
+              Browse equipment
+            </Link>
+          </section>
+        ) : wishlistIds.length > 0 ? (
+          <section className="mx-auto mt-9 max-w-2xl rounded-2xl border border-[#e4ebe4] bg-white px-5 py-12 text-center">
+            <h2 className="text-lg font-semibold text-[#294331]">Saved equipment is no longer available</h2>
+            <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-[#718076]">
+              The saved listing may have been removed. Your saved IDs remain on this device.
             </p>
             <Link
               to="/browse"

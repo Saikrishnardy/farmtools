@@ -100,7 +100,7 @@ export default function ToolCard({ tool }) {
             <span className="block text-[11px] font-medium uppercase tracking-wide">Rental price</span>
             <span className="mt-1 inline-flex items-baseline gap-1">
               <strong className="text-xl font-bold tracking-tight text-[#1d6a3d]">{priceFormatter.format(tool.price)}</strong>
-              <span>/{tool.pricingUnit}</span>
+              <span>/{tool.displayValues?.pricingUnit || tool.pricingUnit}</span>
             </span>
           </p>
           <Link to={`/equipment/${tool.id}`} className="rounded-lg border border-[#dce6dc] px-3.5 py-2 text-sm font-semibold text-[#53705a] opacity-75" aria-label={`View details for ${tool.name}`}>
