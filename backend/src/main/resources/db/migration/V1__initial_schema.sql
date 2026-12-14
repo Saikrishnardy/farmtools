@@ -1,0 +1,23 @@
+CREATE TABLE `equipment` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `name` varchar(150) NOT NULL,
+  `category` varchar(100) NOT NULL,
+  `brand` varchar(100) DEFAULT NULL,
+  `model` varchar(100) DEFAULT NULL,
+  `description` varchar(2000) DEFAULT NULL,
+  `equipment_condition` varchar(30) NOT NULL,
+  `price` decimal(10,2) NOT NULL,
+  `pricing_unit` varchar(20) NOT NULL,
+  `deposit` decimal(10,2) DEFAULT NULL,
+  `location` varchar(150) NOT NULL,
+  `latitude` decimal(10,7) DEFAULT NULL,
+  `longitude` decimal(10,7) DEFAULT NULL,
+  `availability` varchar(20) NOT NULL,
+  `status` varchar(20) NOT NULL,
+  `quantity` int NOT NULL,
+  `image` varchar(1000) DEFAULT NULL,
+  `owner_id` varchar(255) NOT NULL,
+  `created_at` datetime(6) NOT NULL,
+  `updated_at` datetime(6) NOT NULL,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
