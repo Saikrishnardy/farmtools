@@ -2,7 +2,15 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "git": {
     "deploymentEnabled": {
-      "main": false
+      "main": true
     }
-  }
+  },
+  "rewrites": [
+    { "source": "/browse", "destination": "/index.html" },
+    { "source": "/equipment/:id", "destination": "/index.html" },
+    { "source": "/wishlist", "destination": "/index.html" },
+    { "source": "/login", "destination": "/index.html" },
+    { "source": "/register", "destination": "/index.html" },
+    { "source": "/list-tool", "destination": "/index.html" }
+  ]
 }

@@ -6,19 +6,21 @@ import {
   signInWithPopup
 } from "firebase/auth";
 import { doc, getDoc, setDoc } from "firebase/firestore";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
+import { navigateAfterLogin } from "../utils/authRedirect.mjs";
 
 function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const navigate = useNavigate();
+  const location = useLocation();
 
   const handleLogin = async (e) => {
     e.preventDefault();
     try {
       await signInWithEmailAndPassword(auth, email, password);
-      navigate("/"); // redirect to home
+      navigateAfterLogin(navigate, location.state);
     } catch (err) {
       setError(err.message);
     }
@@ -41,7 +43,7 @@ function Login() {
           });
         }
       }
-      navigate("/");
+      navigateAfterLogin(navigate, location.state);
     } catch (err) {
       setError(err.message);
     }

@@ -123,8 +123,8 @@ export default function BrowseTools() {
               type="search"
               value={filters.search}
               onChange={(event) => updateFilter("search", event.target.value)}
-              placeholder="Search by equipment name"
-              aria-label="Search equipment by name"
+              placeholder="Search by name, category, brand or model"
+              aria-label="Search equipment by name, category, brand or model"
               className="h-12 w-full rounded-xl border border-[#dfe7df] bg-white pl-11 pr-12 text-sm text-[#24382b] shadow-[0_3px_12px_rgba(26,54,35,0.04)] outline-none transition placeholder:text-[#9aa69d] focus:border-[#8eaf94] focus:ring-4 focus:ring-[#1d6a3d]/10"
             />
             {filters.search && (

@@ -12,7 +12,7 @@ import {
   updateDoc,
 } from "firebase/firestore";
 import axios from "axios";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import {
   createEquipment,
   deleteEquipment,
@@ -24,6 +24,12 @@ import {
   mapEquipmentToToolForm,
   mapToolToEquipmentRequest,
 } from "../services/equipmentFormMapping.mjs";
+import { createLoginRedirectState } from "../utils/authRedirect.mjs";
+import {
+  getImageReselectionMessage,
+  restoreListingDraft,
+  updateImageReselectionFlag,
+} from "../utils/listingDraft.mjs";
 
 export { mapToolToEquipmentRequest } from "../services/equipmentFormMapping.mjs";
 
@@ -93,8 +99,17 @@ function ListingImage({ src, alt, className = "" }) {
 }
 
 function ListTool() {
-  const [tool, setTool] = useState(emptyTool);
+  const location = useLocation();
+  const restoredDraft = restoreListingDraft(location.state);
+  const resumeDraft = restoredDraft?.listingDraft;
+  const [tool, setTool] = useState(() => ({
+    ...emptyTool,
+    ...(resumeDraft && typeof resumeDraft === "object" && !Array.isArray(resumeDraft) ? resumeDraft : {}),
+  }));
   const [imageFile, setImageFile] = useState(null);
+  const [imageNeedsReselection, setImageNeedsReselection] = useState(
+    () => restoredDraft?.imageNeedsReselection ?? false,
+  );
   const [imagePreview, setImagePreview] = useState("");
   const [previewFailed, setPreviewFailed] = useState(false);
   const [firestoreTools, setFirestoreTools] = useState([]);
@@ -108,7 +123,12 @@ function ListTool() {
   const [backendPage, setBackendPage] = useState(null);
   const [editTarget, setEditTarget] = useState(null);
   const [operation, setOperation] = useState(null);
-  const [feedback, setFeedback] = useState(null);
+  const [feedback, setFeedback] = useState(() => resumeDraft
+    ? {
+        type: "success",
+        message: "Your listing details were restored after login. Review them and continue.",
+      }
+    : null);
   const operationLock = useRef(false);
   const navigate = useNavigate();
 
@@ -116,6 +136,14 @@ function ListTool() {
     setCurrentUser(user);
     setAuthReady(true);
   }), []);
+
+  useEffect(() => {
+    if (!resumeDraft) return;
+    navigate({ pathname: location.pathname, search: location.search, hash: location.hash }, {
+      replace: true,
+      state: null,
+    });
+  }, [location.hash, location.pathname, location.search, navigate, resumeDraft]);
 
   const refreshBackendListings = useCallback(async (userId = currentUser?.uid) => {
     if (!userId || auth.currentUser?.uid !== userId) return;
@@ -225,8 +253,15 @@ function ListTool() {
     event.preventDefault();
     if (operationLock.current) return;
 
-    if (!auth.currentUser) {
-      navigate("/login");
+    if (!authReady) {
+      setFeedback({ type: "error", message: "Checking your sign-in status. Please try again in a moment." });
+      return;
+    }
+
+    if (!currentUser || !auth.currentUser) {
+      navigate("/login", {
+        state: createLoginRedirectState(location, tool, Boolean(imageFile)),
+      });
       return;
     }
 
@@ -298,6 +333,7 @@ function ListTool() {
 
       setTool(emptyTool);
       setImageFile(null);
+      setImageNeedsReselection(false);
       setPreviewFailed(false);
       setEditTarget(null);
       setFeedback({
@@ -329,6 +365,14 @@ function ListTool() {
 
   const handleDelete = async (listing) => {
     if (operationLock.current) return;
+    if (!authReady) {
+      setFeedback({ type: "error", message: "Checking your sign-in status. Please try again in a moment." });
+      return;
+    }
+    if (!currentUser || !auth.currentUser) {
+      navigate("/login", { state: createLoginRedirectState(location) });
+      return;
+    }
 
     operationLock.current = true;
     setOperation("deleting");
@@ -346,6 +390,7 @@ function ListTool() {
       if (editTarget?.source === listing.source && editTarget.id === listing.id) {
         setTool(emptyTool);
         setImageFile(null);
+        setImageNeedsReselection(false);
         setPreviewFailed(false);
         setEditTarget(null);
       }
@@ -387,17 +432,20 @@ function ListTool() {
   const handleImageChange = (event) => {
     const file = event.target.files?.[0] || null;
     setImageFile(file);
+    setImageNeedsReselection((currentFlag) => updateImageReselectionFlag(currentFlag, file));
     setPreviewFailed(false);
     setFeedback(null);
   };
 
   const cancelImageReplacement = () => {
     setImageFile(null);
+    setImageNeedsReselection(false);
     setPreviewFailed(false);
   };
 
   const isBusy = operation !== null;
   const displayedImage = imagePreview || tool.image;
+  const imageReselectionMessage = getImageReselectionMessage(imageNeedsReselection, imageFile);
   const imageIsUploading = operation === "uploading";
 
   return (
@@ -528,7 +576,7 @@ function ListTool() {
                 <label className="text-sm font-medium text-[#43584a]" htmlFor="tool-price">
                   Rental price <span className="font-normal text-[#718076]">(per {tool.pricingUnit.toLocaleLowerCase()})</span>
                   <div className="relative mt-1.5">
-                    <span aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-[#86938a]">?</span>
+                    <span aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-[#86938a]">₹</span>
                     <input
                       id="tool-price"
                       type="number"
@@ -561,7 +609,7 @@ function ListTool() {
                 <label className="text-sm font-medium text-[#43584a]" htmlFor="tool-deposit">
                   Deposit <span className="font-normal text-[#718076]">(optional)</span>
                   <div className="relative mt-1.5">
-                    <span aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-[#86938a]">?</span>
+                      <span aria-hidden="true" className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-[#86938a]">₹</span>
                     <input
                       id="tool-deposit"
                       type="number"
@@ -695,13 +743,18 @@ function ListTool() {
                   )}
                 </div>
                 <p className="mt-2 text-xs text-[#87948a]">Image upload is optional. Choose an image file to upload through Cloudinary.</p>
+                {imageReselectionMessage && (
+                  <p role="status" aria-live="polite" className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm leading-5 text-amber-900">
+                    {imageReselectionMessage}
+                  </p>
+                )}
               </div>
             </section>
 
             <div className="flex flex-col-reverse gap-3 border-t border-[#edf1ed] pt-6 sm:flex-row sm:justify-end">
               <button
                 type="submit"
-                disabled={isBusy}
+                disabled={isBusy || !authReady}
                 className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-[#1d6a3d] px-6 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#165832] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d6a3d] disabled:cursor-not-allowed disabled:opacity-70 sm:min-w-48"
               >
                 {isBusy ? (
@@ -789,9 +842,9 @@ function ListTool() {
 
                   <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#edf1ed] px-4 py-3">
                     <p className="text-sm font-bold text-[#1d6a3d]">
-                      ?{listing.price || 0}<span className="font-normal text-[#718076]">/day</span>
+                      ₹{listing.price || 0}<span className="font-normal text-[#718076]">/day</span>
                       <span className="ml-2 text-xs font-normal text-[#718076]">
-                        Deposit: ?{listing.deposit || 0}
+                       Deposit: ₹{listing.deposit || 0}
                       </span>
                     </p>
                     <span className="rounded-full bg-[#f0f5ef] px-2.5 py-1 text-xs font-medium text-[#49644e]">
